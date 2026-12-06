@@ -457,11 +457,8 @@ class Twin:
         return rows
 
     def truth(self):
-        if self.sim:
-            return self.sim.truth_edges()
-        if self.external:
-            return None
-        return None
+        """The hidden answer key: only a simulator has one."""
+        return self.sim.truth_edges() if self.sim else None
 
     def models(self):
         cards = dict(self.zoo.cards) if self.zoo else {}

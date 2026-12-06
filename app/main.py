@@ -262,7 +262,7 @@ _bucket = {}
 async def guard(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/"):
-        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[-1].strip()   # last hop = added by our proxy
         tokens, ts = _bucket.get(ip, (60.0, time.time()))
         tokens = min(60.0, tokens + (time.time() - ts) * 20)
         if tokens < 1:
@@ -544,7 +544,10 @@ async def slack_actions(request: Request):
                                      request.headers.get("x-slack-signature", "")):
         raise HTTPException(401, "bad Slack signature")
     from urllib.parse import parse_qs
-    payload = json.loads(parse_qs(body.decode())["payload"][0])
+    try:
+        payload = json.loads(parse_qs(body.decode())["payload"][0])
+    except (KeyError, ValueError):
+        raise HTTPException(400, "expected a Slack interaction payload")
     act = (payload.get("actions") or [{}])[0]
     text = await apply_token(act.get("value", ""), "slack") if act.get("action_id") == "apply" else "Ignored."
     return {"response_type": "in_channel", "replace_original": False, "text": f"{payload.get('user', {}).get('name', 'someone')}: {text}"}

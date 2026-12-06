@@ -66,7 +66,7 @@ def status():
         {"id": "mqtt", "name": "MQTT (HiveMQ)", "role": "Live IoT ingestion", "on": bool(s.mqtt_host)},
         {"id": "prometheus", "name": "Prometheus / Grafana", "role": "/metrics scrape endpoint", "on": True,
          "detail": "token protected" if s.metrics_token else "open (set METRICS_TOKEN)"},
-    ] + [{"id": k, "name": k, "stats": v} for k, v in []]
+    ]
 
 
 def _ok(ch):

@@ -210,7 +210,7 @@ async function renderIntegrations() {
     ${d.mqtt?.messages ? `<div class="ai-src">${d.mqtt.messages} MQTT messages received${d.mqtt.last ? ", last " + ago(d.mqtt.last) : ""}</div>` : ""}
     <button class="btn primary" id="testAlert" style="margin-top:14px;width:100%;justify-content:center">🔔 Send a test alert to all live channels</button>
     <a class="btn" href="/connect" target="_blank" style="margin-top:8px;width:100%;justify-content:center">📘 Developer guide: connect your system</a>
-    <div class="ai-src">Failed sends: ${Object.entries(d.stats?.failed || {}).map(([k, v]) => `${esc(k)} ${v}`).join(", ") || "none"}</div></section>`;
+    <div class="ai-src">Failed sends: ${Object.entries(d.stats?.errors || {}).map(([k, v]) => `${esc(k)} ${v}`).join(", ") || "none"}</div></section>`;
   $("#testAlert").onclick = async (e) => {
     e.target.disabled = true;
     try { const r = await api("/api/integrations/test", { method: "POST" }); toast("Sent: " + r.sent); } catch (x) { toast(x.message); }
