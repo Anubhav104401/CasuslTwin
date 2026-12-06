@@ -60,7 +60,7 @@ class Simulator:
         """Occasionally an operator moves a setpoint or the environment drifts."""
         cand = [i for i, v in enumerate(self.vars) if v["role"] in ("ctrl", "env")]
         i = int(self.rng.choice(cand))
-        self.setpoint[i] = float(np.clip(self.setpoint[i] + self.rng.normal(0, 0.7), -1.4, 1.4))
+        self.setpoint[i] = float(np.clip(0.5 * self.setpoint[i] + self.rng.normal(0, 0.45), -1.0, 1.0))   # mean-reverting drift
         return self.keys[i]
 
     # ---- one tick ---------------------------------------------------------

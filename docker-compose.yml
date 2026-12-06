@@ -1,8 +1,29 @@
 services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: causaltwin
+      POSTGRES_DB: causaltwin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U causaltwin"]
+      interval: 10s
+      retries: 10
+
   app:
     build: .
     restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://causaltwin:${POSTGRES_PASSWORD}@db:5432/causaltwin
     expose: ["8000"]
+    volumes:
+      - app_data:/srv/data
+      - ./secrets:/srv/secrets:ro
 
   caddy:
     image: caddy:2-alpine
@@ -16,6 +37,17 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # Optional: a simulated machine streaming into the twin.  docker compose --profile edge up -d
+  edge:
+    build: .
+    profiles: ["edge"]
+    restart: unless-stopped
+    depends_on: [app]
+    env_file: .env
+    command: ["python", "-m", "edge.device", "--rest", "http://app:8000"]
+
 volumes:
+  db_data:
+  app_data:
   caddy_data:
   caddy_config:

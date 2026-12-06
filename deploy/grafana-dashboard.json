@@ -1,0 +1,293 @@
+{
+    "__inputs":  [
+                     {
+                         "label":  "Prometheus",
+                         "pluginId":  "prometheus",
+                         "name":  "DS",
+                         "type":  "datasource"
+                     }
+                 ],
+    "title":  "CausalTwin",
+    "uid":  "causaltwin",
+    "schemaVersion":  39,
+    "refresh":  "30s",
+    "time":  {
+                 "to":  "now",
+                 "from":  "now-6h"
+             },
+    "tags":  [
+                 "causaltwin"
+             ],
+    "panels":  [
+                   {
+                       "id":  1,
+                       "title":  "Failure risk",
+                       "type":  "timeseries",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_failure_risk",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  2,
+                       "title":  "Anomaly score",
+                       "type":  "timeseries",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_anomaly_score",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  3,
+                       "title":  "Causal links",
+                       "type":  "stat",
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  5,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "none"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_causal_edges",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  4,
+                       "title":  "Discovery precision",
+                       "type":  "stat",
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  5,
+                                       "x":  6
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_discovery_precision",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  5,
+                       "title":  "Prediction MAE",
+                       "type":  "stat",
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  5,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_prediction_mae",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  6,
+                       "title":  "Active twins",
+                       "type":  "stat",
+                       "gridPos":  {
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  5,
+                                       "x":  18
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "none"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "causaltwin_active_twins",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  7,
+                       "title":  "Alerts per hour",
+                       "type":  "timeseries",
+                       "gridPos":  {
+                                       "y":  13,
+                                       "w":  8,
+                                       "h":  8,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "none"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "sum by (kind) (increase(causaltwin_alerts_total[1h]))",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  8,
+                       "title":  "Fixes applied per hour",
+                       "type":  "timeseries",
+                       "gridPos":  {
+                                       "y":  13,
+                                       "w":  8,
+                                       "h":  8,
+                                       "x":  8
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "none"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "sum by (source) (increase(causaltwin_actions_total[1h]))",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  9,
+                       "title":  "Relearn time p95",
+                       "type":  "timeseries",
+                       "gridPos":  {
+                                       "y":  13,
+                                       "w":  8,
+                                       "h":  8,
+                                       "x":  16
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "${DS}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{scenario}} {{twin}}",
+                                           "expr":  "histogram_quantile(0.95, rate(causaltwin_relearn_seconds_bucket[10m]))",
+                                           "refId":  "A"
+                                       }
+                                   ]
+                   }
+               ]
+}

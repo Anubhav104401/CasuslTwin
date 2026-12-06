@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CausalTwin · 3D / AR</title>
+<style>
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 30%, #0d1424, #04060b 70%); color: #e6ebf5; font: 13px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+  #hud { position: absolute; left: 16px; top: 14px; pointer-events: none; }
+  #hud h1 { margin: 0; font-size: 15px; font-weight: 650; }
+  #hud .r { font: 600 34px/1.1 "JetBrains Mono", monospace; margin-top: 6px; }
+  #hud .s { color: #8b97ad; font-size: 12px; }
+  #legend { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 12px; flex-wrap: wrap; color: #8b97ad; font-size: 11.5px; pointer-events: none; }
+  #legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  #info { position: absolute; right: 16px; top: 14px; max-width: 280px; padding: 10px 12px; border-radius: 12px; background: rgba(14,19,32,.8); border: 1px solid rgba(148,163,184,.15); display: none; }
+  #err { position: absolute; inset: 0; display: none; place-items: center; color: #ff5d6c; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="hud"><h1 id="title">CausalTwin</h1><div class="r" id="risk">–</div><div class="s" id="sub">P(failure) · next 15 steps</div></div>
+<div id="info"></div>
+<div id="legend"></div>
+<div id="err"></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { ARButton } from "three/addons/webxr/ARButton.js";
+
+const q = new URLSearchParams(location.search);
+const SID = q.get("sid") || localStorage.ct_sid || "default";
+const ROLE = { env: 0x94a3b8, ctrl: 0x4fd1ff, state: 0xa78bfa, sensor: 0xfbbf24, event: 0xf472b6, failure: 0xff5d6c };
+const LAYER = { env: 0, ctrl: 0, state: 1, sensor: 2, event: 2, failure: 3 };
+document.getElementById("legend").innerHTML = Object.entries(ROLE).map(([k, c]) => `<span><i style="background:#${c.toString(16).padStart(6, "0")}"></i>${k}</span>`).join("") + "<span>· drag to orbit, scroll to zoom, click a node</span>";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 100);
+camera.position.set(0, 1.4, 5.2);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 5, 4); scene.add(key);
+const world = new THREE.Group(); scene.add(world);
+const grid = new THREE.GridHelper(8, 16, 0x1e293b, 0x111827); grid.position.y = -1.6; world.add(grid);
+
+if (navigator.xr) navigator.xr.isSessionSupported("immersive-ar").then((ok) => ok && document.body.appendChild(ARButton.createButton(renderer, { optionalFeatures: ["dom-overlay"], domOverlay: { root: document.body } })));
+renderer.xr.addEventListener("sessionstart", () => { world.scale.setScalar(0.12); world.position.set(0, -0.2, -0.8); grid.visible = false; });
+renderer.xr.addEventListener("sessionend", () => { world.scale.setScalar(1); world.position.set(0, 0, 0); grid.visible = true; });
+
+function textSprite(txt, color = "#e6ebf5") {
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 512; c.height = 96;
+  x.font = "600 40px Inter, system-ui, sans-serif"; x.fillStyle = color; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, 256, 48);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  s.scale.set(1.2, 0.225, 1); s.userData.ctx = x; s.userData.canvas = c; return s;
+}
+function setText(s, txt, color = "#e6ebf5") { const x = s.userData.ctx; x.clearRect(0, 0, 512, 96); x.fillStyle = color; x.fillText(txt, 256, 48); s.material.map.needsUpdate = true; }
+
+let VARS = [], N = {}, edges = [], ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const api = (u) => fetch(u, { headers: { "X-Session": SID } }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+
+function build(st) {
+  for (const k in N) world.remove(N[k].mesh, N[k].label);
+  edges.forEach((e) => world.remove(e.line)); N = {}; edges = [];
+  VARS = st.vars;
+  document.getElementById("title").textContent = st.scenario.name;
+  document.getElementById("sub").textContent = `P(${st.scenario.failure_label.toLowerCase()}) · next ${st.horizon} steps`;
+  const layers = [[], [], [], []];
+  st.vars.forEach((v) => layers[LAYER[v.role]].push(v));
+  layers.forEach((L, li) => L.forEach((v, j) => {
+    const ang = (j / L.length) * Math.PI * 2 + li * 0.6, rad = li === 3 ? 0 : 1.1 + 0.35 * L.length / 3;
+    const pos = new THREE.Vector3(Math.cos(ang) * rad, 1.6 - li * 1.05, Math.sin(ang) * rad);
+    const mat = new THREE.MeshStandardMaterial({ color: ROLE[v.role], emissive: ROLE[v.role], emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.1 });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(v.role === "failure" ? 0.24 : 0.15, 32, 16), mat);
+    mesh.position.copy(pos); mesh.userData.key = v.key; world.add(mesh);
+    const label = textSprite(v.label); label.position.copy(pos).add(new THREE.Vector3(0, 0.32, 0)); world.add(label);
+    N[v.key] = { v, mesh, label, pos };
+  }));
+  drawEdges(st.graph);
+}
+
+function drawEdges(g) {
+  edges.forEach((e) => world.remove(e.line)); edges = [];
+  const mx = Math.max(0.05, ...g.edges.map((e) => Math.abs(e.beta)));
+  g.edges.forEach((e) => {
+    const a = N[e.src]?.pos, b = N[e.dst]?.pos; if (!a || !b) return;
+    const mid = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, 0.25, 0));
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    const w = 0.008 + 0.03 * Math.abs(e.beta) / mx;
+    const mat = new THREE.MeshBasicMaterial({ color: e.beta >= 0 ? 0xff8a5b : 0x38bdf8, transparent: true, opacity: 0.35 + 0.5 * e.stability });
+    const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, w, 6, false), mat);
+    world.add(line);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(w * 1.8, 8, 8), new THREE.MeshBasicMaterial({ color: mat.color }));
+    world.add(dot);
+    edges.push({ line, dot, curve, e, off: Math.random() });
+    line.add(dot); // removed with the tube
+  });
+}
+
+function onTick(m) {
+  m.row.forEach((val, i) => {
+    const v = VARS[i], n = v && N[v.key]; if (!n) return;
+    let z;
+    if (v.role === "failure") z = m.risk * 3; else if (v.role === "event") z = val * 2; else z = (val - v.nominal) / v.scale;
+    const a = Math.min(1, Math.abs(z) / 2.5);
+    n.mesh.material.emissiveIntensity = 0.2 + 1.6 * a;
+    n.mesh.scale.setScalar(1 + 0.35 * a);
+    setText(n.label, `${v.label} ${v.role === "event" || v.role === "failure" ? "" : (+val).toFixed(v.dp) + " " + v.unit}`, a > 0.7 ? "#ff8a9a" : "#e6ebf5");
+  });
+  const r = document.getElementById("risk"); r.textContent = (m.risk * 100).toFixed(0) + "%";
+  r.style.color = m.risk < 0.25 ? "#34d399" : m.risk < 0.5 ? "#fbbf24" : m.risk < 0.75 ? "#ff8a5b" : "#ff5d6c";
+  if (m.graph) drawEdges(m.graph);
+}
+
+function connect() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?sid=" + encodeURIComponent(SID));
+  ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.type === "tick") onTick(m); else if (m.type === "reset") start(); };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+
+async function start() {
+  try { build(await api("/api/state")); }
+  catch (e) { const el = document.getElementById("err"); el.style.display = "grid"; el.textContent = "Could not load the twin: " + e.message; }
+}
+
+renderer.domElement.addEventListener("pointerdown", (ev) => {
+  mouse.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(Object.values(N).map((n) => n.mesh))[0];
+  const info = document.getElementById("info");
+  if (!hit) return (info.style.display = "none");
+  const k = hit.object.userData.key, n = N[k];
+  const ins = edges.filter((e) => e.e.dst === k).map((e) => N[e.e.src].v.label), outs = edges.filter((e) => e.e.src === k).map((e) => N[e.e.dst].v.label);
+  info.innerHTML = `<b>${n.v.label}</b> <span style="color:#8b97ad">(${n.v.role})</span><br>caused by: ${ins.join(", ") || "none found"}<br>causes: ${outs.join(", ") || "nothing downstream"}`;
+  info.style.display = "block"; controls.autoRotate = false;
+});
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  edges.forEach((e) => { const p = e.curve.getPoint((t * 0.5 + e.off) % 1); e.dot.position.copy(p); });
+  controls.update(); renderer.render(scene, camera);
+});
+start(); connect();
+</script>
+</body>
+</html>

@@ -1,28 +1,40 @@
-# CausalTwin: AI that discovers *why* a system is failing
+# CausalTwin: AI that discovers *why* a system is failing, and fixes it
 
-> SpectoV hackathon · problem **SNH-AI-01**: a causal digital twin that keeps rebuilding a causal graph of a live system, separates correlation from causation, simulates what-if interventions, and recommends the **smallest** change that prevents the failure.
+> SpectoV hackathon · problem **SNH-AI-01**: a causal digital twin that keeps rebuilding a causal graph of a live system, separates correlation from causation, simulates what-if interventions, recommends the **smallest** change that prevents the failure, applies it, and checks afterwards whether the prediction was right.
 
 Most predictive-maintenance models say *"82% failure probability"*. CausalTwin says (illustrative output; live numbers vary with the stream):
 
 > **Reduce Feed rate by 7%** → failure risk 78% → 41% (80% interval 35–47%), acting through *Feed rate → Vibration → Spindle failure*.
 > Changing **Conveyor speed** produces **negligible improvement**: it has no causal path to failure.
-> **Acoustic emission** correlates with failure (r = 0.49) but is a symptom: forcing it down changes nothing. A correlation-only model would have predicted a 60-point drop.
+> **Acoustic emission** correlates with failure (r = 0.49) but is a symptom: forcing it down changes nothing. A gradient-boosting model would have predicted a large drop.
+> *Fix verified: predicted 12%, realised 12% (without the fix: 32%).*
 
-![pipeline](https://img.shields.io/badge/pipeline-ingest%E2%86%92discover%E2%86%92separate%E2%86%92simulate%E2%86%92recommend%E2%86%92explain-4fd1ff) ![python](https://img.shields.io/badge/python-3.12-blue) ![deps](https://img.shields.io/badge/ML%20deps-numpy%20%2B%20scipy%20only-a78bfa)
+![python](https://img.shields.io/badge/python-3.12-blue) ![onnx](https://img.shields.io/badge/inference-ONNX%20Runtime-a78bfa) ![llm](https://img.shields.io/badge/LLM-Gemini%20(grounded)-4fd1ff) ![db](https://img.shields.io/badge/DB-TimescaleDB-34d399)
 
 ## What it does
 
 | Brief requirement | How CausalTwin does it | Where in the UI |
 |---|---|---|
-| Ingest heterogeneous time-series + events | Continuous sensors, operator setpoints and 0/1 event logs in one stream (WebSocket); any CSV can be uploaded and replayed | Telemetry, Event stream, *Your CSV* |
-| Discover causal relationships | **Conditional Granger / PCMCI-style tests** on a lagged design: an edge X→Y survives only if X's past still predicts Y after conditioning on the past of *every other* variable (F-test, logistic Wald test for the failure node) | Dynamic causal graph |
-| Separate correlation from causation | Raw correlation with failure vs. risk reduction under an actual intervention; "correlated but no causal path" links are drawn as amber dashed lines | Correlation ≠ causation, graph overlay |
-| Simulate what-if interventions | Fitted **structural causal model**; shift intervention `do(X := f(pa(X)) + δ)`; 300 Monte Carlo rollouts with common random numbers, plus 6 bootstrap models for bands | What-if simulator |
-| Predict downstream effects | Full failure-probability trajectory over the horizon and the causal path(s) the change propagates through | What-if chart + explanations |
-| Recommend the smallest intervention | Bisection per controllable lever for the minimum % change that reaches the target risk cut, ranked by an operating-cost index; flags negligible levers | Smallest fix |
-| Confidence / explanation layer | Edge p-values, lag, standardised β, **bootstrap stability** (8 resamples), 80% intervals on every prediction, plain-English path explanations | Edge evidence, bands |
-| Dynamic graph | Relearns every 30 steps on a sliding 2,000-step window; injected faults change the true system and the graph visibly adapts (new edges glow) | ⚡ Inject fault |
-| Demonstration | Two simulated worlds with **hidden ground truth** (CNC spindle line, checkout microservice), so discovery is scored live: precision 1.00, recall ≈ 0.9 | Precision / recall chips, *Score vs ground truth* |
+| Ingest heterogeneous time-series + events | Sensors, setpoints and 0/1 event logs from the simulator, a CSV upload, REST (`/api/ingest`) or MQTT from a real device | Telemetry, *Your CSV*, Edge device |
+| Discover causal relationships | **Conditional Granger / PCMCI-style tests** on a lagged design (F-tests; logistic Wald tests for the failure node), conditioning on every other variable | Dynamic causal graph |
+| Separate correlation from causation | Correlation vs effect under an actual intervention; a gradient-boosting model is shown side by side to prove that high AUC ≠ good advice | Correlation ≠ causation, Model zoo |
+| Simulate what-if interventions | Structural causal model with shift interventions `do(X := f(pa(X)) + δ)`; 300 Monte Carlo rollouts with common random numbers, 6 bootstrap models for bands; switchable **linear or neural SCM** | What-if simulator |
+| Predict downstream effects | Failure-probability trajectory over the horizon plus the causal path(s) the change acts through | What-if chart |
+| Recommend the smallest intervention | Bisection per lever for the minimum % change, ranked by operating cost; a two-lever optimiser proposes a cheaper combined plan; negligible levers are flagged | Smallest fix |
+| Confidence / explanation layer | p-values, lags, bootstrap stability, 80% intervals, exact **Shapley root cause**, calibration of every forecast against what really happened | Edge evidence, AI insights, Model zoo |
+| Dynamic graph | Relearns every 30 steps on a 2,000-step window; injected faults change the true system and new edges glow; a **time-travel slider** replays graph versions | Inject fault, graph slider |
+| Demonstration | Two simulated worlds with hidden ground truth (CNC spindle line, checkout microservice), so discovery is scored live (precision 1.00, recall ≈ 0.9) | Score vs ground truth |
+
+### Beyond the brief
+
+- **Closed loop.** ⚡ *Apply* pushes a fix into the running system. The twin replays the same random future without the fix (a counterfactual) and reports predicted vs realised vs counterfactual risk.
+- **Incidents.** Risk above threshold for 3 steps opens an incident with its root cause; it resolves after 8 calm steps. Everything is stored (SQLite locally, TimescaleDB hypertables in production).
+- **AI insights.** A trading-app-style pulse (risk ▲/▼ vs an hour ago, alarms, top movers in σ, cause vs symptom tags) and an AI highlight with next best actions. Gemini writes the prose from a computed fact sheet; every number comes from the twin, and a deterministic writer takes over if the LLM is unavailable. *Ask the twin* answers questions grounded in the live graph.
+- **Model zoo on ONNX Runtime.** Gradient boosting (predictive baseline), Isolation Forest (label-free early warning), and a graph-masked neural SCM (one MLP per node, inputs restricted to its causal parents). All exported with skl2onnx, the same artefact an edge device would run.
+- **Alerts with a fix button.** Email (Gmail SMTP), Slack (Block Kit + signed interactivity), Telegram (inline buttons, `/status`), monday.com incident board (GraphQL), Google Sheets audit ledger, generic webhooks.
+- **3D / AR twin.** three.js causal graph with live values and pulsing edges; WebXR AR on supported phones.
+- **Operations.** Per-visitor twin sessions, rate limiting, API-key ingest, Prometheus `/metrics` with a Grafana dashboard, edge device agent, Docker Compose, CI that tests and redeploys.
+- **Connect your system.** `/connect` is a developer guide for REST, MQTT, CSV, webhooks, metrics and gateways.
 
 ## Run locally
 
@@ -30,37 +42,42 @@ Most predictive-maintenance models say *"82% failure probability"*. CausalTwin s
 python -m venv .venv
 .venv/Scripts/activate        # Windows  (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements-dev.txt
+cp .env.example .env          # optional: add any integration tokens
 uvicorn app.main:app --reload
 # open http://localhost:8000
-pytest -q                     # engine + API tests
+pytest -q                     # engine, models, closed loop, API
 ```
 
-Or with Docker: `docker build -t causaltwin . && docker run -p 8000:8000 causaltwin`.
+## Demo script (4 minutes)
 
-## Demo script (3 minutes)
-
-1. **The problem.** Risk gauge shows a high failure probability. The graph shows *why*: which levers feed which internal states into the failure node.
-2. **Correlation trap.** *Acoustic emission* is the variable most correlated with failure, yet it is marked **spurious**. In the what-if simulator turn on *Intervene on sensors*, push acoustic emission −30%: the causal twin predicts no change while a correlation-only model predicts a big drop.
-3. **Smallest fix.** Press *Simulate ▸* on the best recommendation. The trajectory drops, with its band and the path it acts through. Conveyor speed is listed as negligible.
-4. **Dynamic graph.** ⚡ *Inject fault → Lubrication loss*, then ⏩ *+2h* twice: a new edge *Spindle temp → Vibration* appears and glows, the event stream logs "New causal link", and recommendations re-rank.
-5. **Trust.** Toggle *Score vs ground truth*: every discovered edge is checked against the hidden simulator equations. Switch to **Checkout Microservice** to show the same engine on cloud infrastructure, or upload your own CSV.
+1. **The problem.** The gauge shows the risk; the graph shows *why*.
+2. **Correlation trap.** *Acoustic emission* is the most correlated variable, yet marked spurious. In the what-if, enable *Intervene on sensors* and push it −30%: the twin predicts no change; gradient boosting predicts a big drop. The Model zoo shows GBM has the higher AUC: accuracy is not advice.
+3. **Smallest fix → apply → verify.** Press ⚡ *Apply* on the best recommendation (or the combined plan). Within 15 steps *Incidents & fixes* shows predicted vs realised vs without-fix.
+4. **Dynamic graph and incidents.** ⚡ *Inject fault → Lubrication loss*, then ⏩ *+2h*: a new edge appears, an incident opens with its Shapley root cause, alerts go out with an *Apply fix* button. Drag the time-travel slider to compare graph versions.
+5. **AI insights.** The pulse tiles and the AI highlight summarise the last hour; ask *“Why is risk rising?”*.
+6. **3D / AR** and **Connect your system** for the finish.
 
 ## Architecture
 
 ```
 app/
-  scenarios.py   ground-truth SCMs (never read by the learner, only by the scorer)
-  simulator.py   generates telemetry, faults, operator actions
-  engine.py      discovery → SCM fit → Monte Carlo do() → bootstrap confidence
-  twin.py        live twin: sliding window, relearning, what-if, recommender, explanations
-  main.py        FastAPI: REST + one WebSocket broadcast loop
-static/          zero-build front end (vanilla JS + SVG), served by FastAPI
-deploy/          Caddy (automatic HTTPS), Oracle Cloud VM setup, DuckDNS updater
+  scenarios.py     ground-truth SCMs (used by the simulator and the scorer, never by the learner)
+  simulator.py     telemetry, faults, operator drift
+  engine.py        discovery → SCM fit → Monte Carlo do() → bootstrap confidence
+  zoo.py           GBM, Isolation Forest, neural SCM → ONNX Runtime
+  twin.py          live twin: window, relearning, what-if, recommender, optimiser, closed loop, incidents, Shapley
+  insights.py      fact sheet → tickers, Gemini/template insight, grounded chat
+  integrations.py  email, Slack, Telegram, monday.com, Sheets, webhooks
+  ingest.py        MQTT subscriber
+  db.py            SQLAlchemy Core: SQLite or TimescaleDB
+  config.py        settings from .env
+  main.py          FastAPI: sessions, REST, WebSocket loop, alerts, metrics
+edge/device.py     reference edge agent (MQTT or REST)
+static/            zero-build front end: index (vanilla JS + SVG), ar.html (three.js/WebXR), connect.html (docs)
+deploy/            Caddy, Oracle VM setup, DuckDNS, Grafana dashboard
 ```
 
-Design choices: numpy + scipy only, so every number is inspectable and the model relearns in about a second on a small ARM VM; no LLM or paid API in the loop, so the demo cannot fail on a quota.
-
-Limitations (stated honestly): discovery assumes effects appear with a lag of 1–2 steps and are close to linear; unobserved confounders that act at the same lag can still produce spurious edges; recommendations search single levers (pairs are a natural extension).
+Limitations (stated honestly): discovery assumes effects appear with a lag of 1–2 steps; unobserved confounders acting at the same lag can still produce spurious edges; the neural SCM fits the discovered graph, so it inherits discovery errors; actuation is only enabled for simulated sources.
 
 ## Deploy (Oracle Cloud + DuckDNS + HTTPS)
 
@@ -71,4 +88,4 @@ export DUCKDNS_SUBDOMAIN=yourname DUCKDNS_TOKEN=... REPO=https://github.com/<you
 curl -fsSL https://raw.githubusercontent.com/<you>/causaltwin/main/deploy/setup_vm.sh | bash
 ```
 
-Updates: `bash ~/causaltwin/deploy/update.sh`.
+This installs Docker, opens the VM firewall, registers DuckDNS, generates database/API/metrics secrets into `.env` (keeping any tokens you copied there) and starts TimescaleDB, the app, Caddy (automatic HTTPS) and the edge agent. Updates: `bash ~/causaltwin/deploy/update.sh`, or automatically from GitHub Actions when the repository variable `DEPLOY_ENABLED=true` and secrets `OCI_HOST`, `OCI_SSH_KEY` are set.

@@ -46,7 +46,20 @@
   <div class="stage" style="--c:#f472b6;--d:2s"><div class="k">6 · Explain</div><div class="v" id="pExplain">–</div><div class="s">discovery accuracy vs ground truth</div></div>
 </section>
 
-<main>
+<nav class="tabs" id="tabs">
+  <button data-tab="control" class="on">🛰 Control room</button>
+  <button data-tab="insights">✨ AI insights</button>
+  <button data-tab="incidents">🚨 Incidents &amp; fixes</button>
+  <button data-tab="models">🧠 Model zoo</button>
+  <button data-tab="twin3d">🥽 3D / AR twin</button>
+  <button data-tab="integrations">🔌 Integrations</button>
+  <a href="/connect" target="_blank">📘 Connect your system ↗</a>
+  <span class="spacer"></span>
+  <span class="pill" id="sourcePill">source: simulator</span>
+</nav>
+<div class="banner" id="incBanner"></div>
+
+<main class="tab on" id="tab-control">
   <!-- risk -->
   <section class="card c3">
     <h2>Failure risk <span class="tag">live</span></h2>
@@ -58,7 +71,9 @@
     <svg class="riskline" id="riskLine" viewBox="0 0 300 54" preserveAspectRatio="none"></svg>
     <div class="statrow">
       <div class="stat"><div class="k">Alarm rate</div><div class="v" id="failRate">–</div></div>
+      <div class="stat"><div class="k">Anomaly (IForest)</div><div class="v" id="anomV">–</div></div>
       <div class="stat"><div class="k">Model version</div><div class="v" id="modelVer">–</div></div>
+      <div class="stat"><div class="k">Prediction error</div><div class="v" id="maeV">–</div></div>
     </div>
   </section>
 
@@ -84,6 +99,7 @@
       <span><i style="background:var(--pos);height:3px"></i>raises</span><span><i style="background:var(--neg);height:3px"></i>lowers</span>
       <span><i style="border:1px dashed var(--amber);background:none;height:3px"></i>correlation only</span>
     </div>
+    <div class="timetravel"><span>⏱ Graph time-travel</span><input type="range" id="tt" min="0" max="0" value="0"><b class="mono" id="ttV">live</b></div>
   </section>
 
   <!-- recommendations -->
@@ -109,7 +125,9 @@
         <div class="sub">Shift any variable and watch the twin propagate it through the causal graph. Bands = 10–90% across bootstrap models.</div>
       </div>
       <div style="display:flex;gap:6px">
+        <div class="seg sm" id="engineSeg"><button data-e="linear" class="on">Linear SCM</button><button data-e="neural">Neural SCM</button></div>
         <label class="toggle" id="tgSensors"><input type="checkbox">Intervene on sensors</label>
+        <button class="btn sm primary" id="wiApply" title="Push this intervention into the live system and verify it">⚡ Apply to live system</button>
         <button class="btn sm" id="wiReset">Reset</button>
       </div>
     </div>
@@ -150,6 +168,12 @@
   </section>
 </main>
 
+<section class="tab" id="tab-insights"></section>
+<section class="tab" id="tab-incidents"></section>
+<section class="tab" id="tab-models"></section>
+<section class="tab" id="tab-twin3d"></section>
+<section class="tab" id="tab-integrations"></section>
+
 <footer>CausalTwin · conditional-independence discovery · structural causal model · Monte Carlo do-calculus · bootstrap confidence. Built for the SpectoV hackathon.</footer>
 
 <div class="tip" id="tip"></div>
@@ -172,5 +196,6 @@
 </div></div>
 
 <script src="/static/app.js"></script>
+<script src="/static/v2.js"></script>
 </body>
 </html>

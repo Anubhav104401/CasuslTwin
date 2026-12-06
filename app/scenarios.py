@@ -1,4 +1,4 @@
-﻿"""Ground-truth worlds the digital twin observes.
+"""Ground-truth worlds the digital twin observes.
 
 Each scenario is a lagged structural causal model (SCM) written in standardised
 "z-space": every variable is a deviation from its nominal value, measured in
@@ -32,7 +32,7 @@ CNC = {
         {"key": "failure", "label": "Spindle failure", "unit": "alarm", "nominal": 0, "scale": 1, "role": "failure", "dp": 0},
     ],
     # autoregression and noise of every continuous variable
-    "ar": {"ambient_temp": 0.98, "humidity": 0.5, "spindle_temp": 0.6, "vibration": 0.5, "tool_wear": 0.97,
+    "ar": {"ambient_temp": 0.98, "humidity": 0.5, "spindle_temp": 0.5, "vibration": 0.5, "tool_wear": 0.97,
            "acoustic": 0.3, "power_draw": 0.4},
     "noise": {"ambient_temp": 0.08, "humidity": 0.3, "spindle_temp": 0.3, "vibration": 0.3, "tool_wear": 0.08,
               "acoustic": 0.3, "power_draw": 0.25},
@@ -43,8 +43,8 @@ CNC = {
         ("coolant_flow", "spindle_temp", -0.55),
         ("feed_rate", "vibration", 0.6),
         ("tool_wear", "vibration", 0.3),
-        ("feed_rate", "tool_wear", 0.05),
-        ("spindle_temp", "tool_wear", 0.04),
+        ("feed_rate", "tool_wear", 0.03),
+        ("spindle_temp", "tool_wear", 0.02),
         ("tool_change", "tool_wear", -2.0),
         ("tool_wear", "acoustic", 0.7),
         ("vibration", "acoustic", 0.35),
@@ -52,7 +52,7 @@ CNC = {
         ("feed_rate", "power_draw", 0.35),
         ("conveyor_speed", "power_draw", 0.3),
     ],
-    "hazard": {"intercept": -4.1, "vibration": 1.0, "spindle_temp": 0.85, "tool_wear": 0.9},
+    "hazard": {"intercept": -4.5, "vibration": 1.2, "spindle_temp": 1.0, "tool_wear": 1.0},
     "faults": {
         "coolant_degradation": {"label": "Coolant pump degradation", "setpoint": {"coolant_flow": -1.8}},
         "lubrication_loss": {"label": "Lubrication loss (new causal link)", "edges": [("spindle_temp", "vibration", 0.5)]},
@@ -101,7 +101,7 @@ CLOUD = {
         ("log_level", "disk_io", 0.6),
         ("traffic", "disk_io", 0.3),
     ],
-    "hazard": {"intercept": -4.0, "p99": 1.9, "cpu": 0.9},
+    "hazard": {"intercept": -5.0, "p99": 2.0, "cpu": 1.0},
     "faults": {
         "traffic_spike": {"label": "Flash-sale traffic spike", "setpoint": {"traffic": 2.2}},
         "db_degradation": {"label": "DB index regression (new causal link)", "edges": [("db_load", "p99", 0.55)]},

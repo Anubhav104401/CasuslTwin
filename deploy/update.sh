@@ -3,6 +3,6 @@
 set -euo pipefail
 cd "$HOME/causaltwin"
 git pull --ff-only
-sudo docker compose up -d --build
+sudo docker compose --profile edge up -d --build
 sudo docker image prune -f >/dev/null
 sudo docker compose ps

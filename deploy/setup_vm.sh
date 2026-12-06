@@ -35,11 +35,16 @@ chmod 700 "$HOME/duckdns/duck.sh"
 
 echo "==> 4/5 Code"
 if [ -d "$APP_DIR/.git" ]; then git -C "$APP_DIR" pull --ff-only; else git clone "$REPO" "$APP_DIR"; fi
-echo "DOMAIN=$DOMAIN" > "$APP_DIR/.env"
+# Keep any tokens already in .env (copy yours with: scp .env ubuntu@IP:~/causaltwin/.env); fill the rest.
+touch "$APP_DIR/.env"; chmod 600 "$APP_DIR/.env"; mkdir -p "$APP_DIR/secrets"
+setkv() { grep -q "^$1=." "$APP_DIR/.env" || { sed -i "/^$1=/d" "$APP_DIR/.env"; echo "$1=$2" >> "$APP_DIR/.env"; }; }
+rnd() { openssl rand -hex 24; }
+setkv DOMAIN "$DOMAIN"; setkv DUCKDNS_SUBDOMAIN "$DUCKDNS_SUBDOMAIN"; setkv PUBLIC_URL "https://$DOMAIN"
+setkv POSTGRES_PASSWORD "$(rnd)"; setkv API_KEY "$(rnd)"; setkv METRICS_TOKEN "$(rnd)"
 
 echo "==> 5/5 Build and start (Caddy fetches a Let's Encrypt certificate automatically)"
 cd "$APP_DIR"
-sudo docker compose up -d --build
+sudo docker compose --profile edge up -d --build
 sudo docker compose ps
 echo
 echo "Done. Open https://$DOMAIN in ~1 minute (first certificate takes a moment)."

@@ -21,3 +21,8 @@ book/
 Thumbs.db
 .vscode/
 .idea/
+
+# Runtime data and credentials
+data/
+secrets/
+*.db

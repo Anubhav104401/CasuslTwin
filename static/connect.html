@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CausalTwin · Connect your system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #05070d; --panel: #0d1320; --line: rgba(148,163,184,.14); --text: #e6ebf5; --muted: #8b97ad; --cyan: #4fd1ff; --violet: #a78bfa; --green: #34d399; --amber: #fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 Inter, system-ui, sans-serif; }
+  .wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 40px; padding: 32px 24px 80px; }
+  nav { position: sticky; top: 24px; align-self: start; font-size: 13.5px; }
+  nav a { display: block; color: var(--muted); text-decoration: none; padding: 5px 10px; border-left: 2px solid var(--line); }
+  nav a:hover { color: var(--text); border-color: var(--cyan); }
+  nav .home { color: var(--cyan); margin-bottom: 14px; border: 0; padding-left: 0; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; background: linear-gradient(90deg, #fff, #a5b4fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { font-size: 21px; margin: 46px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: var(--cyan); }
+  p, li { color: #c9d2e3; }
+  code { font-family: "JetBrains Mono", monospace; font-size: 13px; background: rgba(148,163,184,.1); padding: 1px 6px; border-radius: 5px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow: auto; position: relative; }
+  pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.6; }
+  pre button { position: absolute; top: 8px; right: 8px; background: rgba(79,209,255,.12); color: var(--cyan); border: 1px solid rgba(79,209,255,.3); border-radius: 7px; font-size: 11px; padding: 3px 8px; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .lead { font-size: 17px; color: var(--muted); max-width: 760px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel); }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { font-size: 13px; color: var(--muted); }
+  .note { border-left: 3px solid var(--amber); background: rgba(251,191,36,.06); padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 14px; }
+  .flow { font-family: "JetBrains Mono", monospace; font-size: 12.5px; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; white-space: pre; overflow: auto; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a class="home" href="/">← Back to the twin</a>
+  <a href="#overview">Overview</a>
+  <a href="#rest">1 · REST ingest</a>
+  <a href="#mqtt">2 · MQTT</a>
+  <a href="#edge">3 · Edge device agent</a>
+  <a href="#csv">4 · CSV upload</a>
+  <a href="#query">5 · Query the analysers</a>
+  <a href="#webhooks">6 · Webhooks out</a>
+  <a href="#chatops">7 · Slack &amp; Telegram actions</a>
+  <a href="#metrics">8 · Prometheus / Grafana</a>
+  <a href="#gateway">9 · Behind a gateway</a>
+  <a href="#security">Security notes</a>
+</nav>
+<main>
+<h1>Connect your system to CausalTwin</h1>
+<p class="lead">CausalTwin learns a causal graph from any multivariate time series with a failure signal, then answers “what if” and “what is the smallest fix”. This page shows every way to feed it data and get decisions back out.</p>
+
+<div class="cards">
+  <div class="card"><b>Push data in</b><span>REST, MQTT, the edge agent or a CSV file.</span></div>
+  <div class="card"><b>Ask questions</b><span>What-if, recommendations, root cause and AI insight endpoints.</span></div>
+  <div class="card"><b>Get told</b><span>Webhooks, email, Slack, Telegram, monday.com and Google Sheets.</span></div>
+  <div class="card"><b>Observe</b><span>Prometheus metrics for Grafana dashboards and uptime checks.</span></div>
+</div>
+
+<h2 id="overview">Overview</h2>
+<div class="flow">  machines / services ──REST or MQTT──▶  ingest  ──▶  sliding window (2,000 rows)
+                                                        │ every 30 steps
+                                                        ▼
+                                         causal discovery + model zoo (ONNX)
+                                                        │
+          dashboard · /api/* ◀── what-if · recommend · root cause · insight
+                                                        │ risk ≥ threshold
+                                                        ▼
+            email · Slack · Telegram · monday.com · Sheets · webhooks</div>
+<p>Your data needs: one row per time step, numeric columns, and one 0/1 column that marks failures (or SLA breaches, alarms, defects). Columns you can control (setpoints) are what the recommender will suggest changing.</p>
+
+<h2 id="rest">1 · REST ingest</h2>
+<p>Send rows to the provisioned <code>edge</code> stream. Each row is an object keyed by variable name, in the order your machine produced them. Authenticate with the <code>X-API-Key</code> header (set <code>API_KEY</code> in the server's <code>.env</code>).</p>
+<pre><code>curl -X POST https://YOUR-HOST/api/ingest/edge \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $CAUSALTWIN_API_KEY" \
+  -d '{"rows": [{"ambient_temp": 24.1, "feed_rate": 118.0, "spindle_speed": 9050,
+                 "coolant_flow": 11.8, "spindle_temp": 61.2, "vibration": 2.31,
+                 "tool_wear": 0.42, "acoustic": 68.0, "power_draw": 7.9,
+                 "tool_change": 0, "conveyor_speed": 1.0, "failure": 0}]}'</code></pre>
+<p>Response: <code>{"accepted": 1, "queued": 1}</code>. Rows are consumed at the twin's tick rate; up to 5,000 rows per request. Missing keys keep their last value.</p>
+<h3>Python</h3>
+<pre><code>import os, requests
+URL = "https://YOUR-HOST/api/ingest/edge"
+HEAD = {"X-API-Key": os.environ["CAUSALTWIN_API_KEY"]}
+
+def push(rows):                      # rows: list[dict[str, float]]
+    r = requests.post(URL, json={"rows": rows}, headers=HEAD, timeout=5)
+    r.raise_for_status()
+    return r.json()</code></pre>
+
+<h2 id="mqtt">2 · MQTT</h2>
+<p>For fleets of devices, publish JSON to the broker the server subscribes to (HiveMQ Cloud works on its free tier). Configure <code>MQTT_HOST</code>, <code>MQTT_PORT</code> (8883 for TLS), <code>MQTT_USER</code>, <code>MQTT_PASS</code> and <code>MQTT_TOPIC</code>.</p>
+<table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Topic</td><td><code>causaltwin/edge/&lt;device-id&gt;/telemetry</code> (default <code>causaltwin/edge/cnc-01/telemetry</code>)</td></tr>
+<tr><td>Payload</td><td>One JSON object per message with the same keys as a REST row (optionally wrapped as <code>{"values": {...}}</code>)</td></tr>
+<tr><td>QoS</td><td>1 recommended</td></tr>
+<tr><td>Transport</td><td>TLS 1.2+, username and password</td></tr></table>
+<pre><code>mosquitto_pub -h YOUR-CLUSTER.hivemq.cloud -p 8883 -u USER -P PASS \
+  -t causaltwin/edge/cnc-01/telemetry \
+  -m '{"feed_rate": 121.5, "spindle_temp": 63.0, "vibration": 2.4, "failure": 0}'</code></pre>
+
+<h3>Live dashboard source</h3>
+<p>Once data arrives, an <b>Edge device</b> button appears next to the scenarios. That twin is read-only: CausalTwin advises but never actuates a real machine.</p>
+
+<h2 id="edge">3 · Edge device agent</h2>
+<p><code>edge/device.py</code> is a reference agent. It simulates a CNC machine (swap the simulator for your PLC/OPC-UA reads) and publishes once per second.</p>
+<pre><code># over MQTT (uses the same MQTT_* variables from .env)
+python -m edge.device
+
+# or over HTTPS
+python -m edge.device --rest https://YOUR-HOST --key $CAUSALTWIN_API_KEY</code></pre>
+
+<h2 id="csv">4 · CSV upload</h2>
+<p>No integration needed: click <b>Your CSV</b> in the dashboard. The first row is the header; one column must be 0/1 failures (named <code>failure</code>, <code>fail</code>, <code>failed</code>, <code>label</code>, <code>target</code> or <code>alarm</code>; otherwise the last column is used). Download <a href="/api/sample.csv" style="color:var(--cyan)">a sample file</a> to see the format. Uploads are capped at 5 MB.</p>
+
+<h2 id="query">5 · Query the analysers</h2>
+<p>Every dashboard feature is a JSON endpoint. Send an <code>X-Session</code> header with any stable id so you get your own twin.</p>
+<table><tr><th>Endpoint</th><th>What it returns</th></tr>
+<tr><td><code>GET /api/state</code></td><td>Variables, recent history, causal graph, risk, model version</td></tr>
+<tr><td><code>POST /api/whatif</code></td><td>Risk trajectory with and without an intervention. Body <code>{"changes": {"feed_rate": -10}, "horizon": 15, "engine": "linear" | "neural"}</code></td></tr>
+<tr><td><code>GET /api/recommend?target=0.3</code></td><td>Smallest change per lever to reach the target risk, plus an optimised two-lever plan</td></tr>
+<tr><td><code>GET /api/causation</code></td><td>Correlation vs causal effect per variable</td></tr>
+<tr><td><code>GET /api/rootcause?t=</code></td><td>Shapley attribution of the failure hazard at step <code>t</code></td></tr>
+<tr><td><code>GET /api/insight</code></td><td>AI highlight, tickers and the fact sheet it was built from</td></tr>
+<tr><td><code>POST /api/chat</code></td><td>Grounded answer to <code>{"question": "..."}</code></td></tr>
+<tr><td><code>GET /api/models</code></td><td>Model cards: AUCs, importances, calibration</td></tr>
+<tr><td><code>GET /api/incidents</code></td><td>Open incident, history and recent failures</td></tr>
+<tr><td><code>GET /api/graph/history</code></td><td>Versions of the causal graph over time</td></tr>
+<tr><td><code>WS /ws?sid=</code></td><td>Live ticks: row, risk, anomaly, log, incident, graph updates</td></tr></table>
+<pre><code>curl -s -X POST https://YOUR-HOST/api/whatif -H "X-Session: my-plant" \
+  -H "Content-Type: application/json" -d '{"changes": {"feed_rate": -12}}' | jq '.p_base, .p_after'</code></pre>
+
+<h2 id="webhooks">6 · Webhooks out</h2>
+<p>Set <code>WEBHOOK_URLS</code> to a comma-separated list. On every incident (and test alert) each URL receives:</p>
+<pre><code>{
+  "kind": "incident",
+  "twin": "a1b2c3",
+  "system": "CNC milling cell",
+  "title": "🚨 Tool failure risk 82% · CNC milling cell",
+  "lines": ["Tool failure risk is elevated at 82% ...", "Root cause: Vibration +2.1σ ..."],
+  "plan": {"changes": {"feed_rate": -14.0}, "p_after": 0.29, "cost": 1.4},
+  "ts": 1765000000.0
+}</code></pre>
+<p>Point it at Zapier, n8n, PagerDuty Events, Microsoft Teams workflows, or your own service.</p>
+
+<h2 id="chatops">7 · Slack &amp; Telegram actions</h2>
+<p>Alerts carry an <b>Apply fix</b> button. Pressing it applies the recommended plan to the twin (simulated systems only) and posts the verified result back.</p>
+<ul>
+  <li><b>Slack:</b> create an app with an Incoming Webhook (<code>SLACK_WEBHOOK_URL</code>). For buttons, enable Interactivity with the request URL <code>https://YOUR-HOST/api/integrations/slack/actions</code> and set <code>SLACK_SIGNING_SECRET</code>; every request is verified with HMAC-SHA256 and a 5-minute replay window.</li>
+  <li><b>Telegram:</b> create a bot with @BotFather (<code>TELEGRAM_BOT_TOKEN</code>), then send <code>/start</code> to it. <code>/status</code> returns live risk. No public URL needed (long polling).</li>
+</ul>
+
+<h2 id="metrics">8 · Prometheus / Grafana</h2>
+<p><code>GET /metrics</code> exposes <code>causaltwin_failure_risk</code>, <code>causaltwin_anomaly_score</code>, <code>causaltwin_causal_edges</code>, <code>causaltwin_discovery_precision</code>, <code>causaltwin_prediction_mae</code>, <code>causaltwin_alerts_total</code>, <code>causaltwin_actions_total</code>, plus relearn and HTTP latency histograms. Protect it with <code>METRICS_TOKEN</code> and scrape with a bearer token. A ready dashboard is in <code>deploy/grafana-dashboard.json</code>.</p>
+<pre><code>scrape_configs:
+  - job_name: causaltwin
+    scheme: https
+    metrics_path: /metrics
+    authorization: { credentials: "YOUR_METRICS_TOKEN" }
+    static_configs: [{ targets: ["YOUR-HOST"] }]</code></pre>
+
+<h2 id="gateway">9 · Behind a gateway or proxy</h2>
+<p>Any system that already sits between your services and the outside world (an API gateway, a service mesh, an LLM proxy) can become a data source. Emit one row per time window with numeric health signals and a 0/1 failure flag, and POST it to <code>/api/ingest/edge</code>.</p>
+<table><tr><th>Gateway signal</th><th>Example column</th><th>Role</th></tr>
+<tr><td>Requests per second</td><td><code>rps</code></td><td>environment</td></tr>
+<tr><td>Rate limit or concurrency cap</td><td><code>rate_limit</code></td><td>controllable</td></tr>
+<tr><td>Upstream p99 latency</td><td><code>p99_ms</code></td><td>state</td></tr>
+<tr><td>Retries, timeouts, blocked requests</td><td><code>retries</code></td><td>sensor</td></tr>
+<tr><td>SLA breach in this window</td><td><code>failure</code></td><td>failure</td></tr></table>
+<p>The twin will then tell you which knob actually reduces breaches, and which signals only move with them.</p>
+
+<h2 id="security">Security notes</h2>
+<ul>
+  <li>Secrets live only in <code>.env</code> and <code>secrets/</code> on the server; both are git-ignored.</li>
+  <li>Ingest requires the API key (constant-time comparison). Public endpoints are rate-limited per IP.</li>
+  <li>Real-machine sources are read-only: <code>/api/apply</code> only actuates simulated twins.</li>
+  <li>The LLM only receives computed aggregates (a fact sheet), never raw rows or credentials, and its numbers are not trusted: every figure shown comes from the twin.</li>
+</ul>
+<p class="note">Questions or a new connector? Open an issue on the repository.</p>
+</main>
+</div>
+<script>
+document.querySelectorAll("pre").forEach((p) => { const b = document.createElement("button"); b.textContent = "copy"; b.onclick = () => { navigator.clipboard.writeText(p.innerText.replace(/copy$/, "").trim()); b.textContent = "copied"; setTimeout(() => (b.textContent = "copy"), 1200); }; p.appendChild(b); });
+</script>
+</body>
+</html>

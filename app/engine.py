@@ -1,4 +1,4 @@
-﻿"""CausalTwin engine: discovery -> structural model -> do-interventions -> recommendations.
+"""CausalTwin engine: discovery -> structural model -> do-interventions -> recommendations.
 
 Pipeline (all numpy, no black boxes):
 1. Discovery    conditional Granger tests on a lagged design (PCMCI-style idea):
@@ -176,6 +176,7 @@ class CausalModel:
         for i, d in interventions.items():        # the shift applies from now on
             hist[:, -1, i] += d
         W, c, s = params["W"], params["c"], params["s"]
+        mean_fn = params.get("predict") or (lambda F: F @ W.T + c)   # linear SCM, or the neural SCM from zoo.py
         surv = np.ones(R)
         out = np.zeros(H)
         nsrc = len(self.src)
@@ -188,7 +189,7 @@ class CausalModel:
             haz = _sig(feats[:, :nsrc] @ params["hw"] + params["hb"])
             surv *= 1 - haz
             out[h] = 1 - surv.mean()
-            new = feats @ W.T + c + eps[h] * s
+            new = mean_fn(feats) + eps[h] * s
             for e in self.ev:
                 r = self.event_rate[e]
                 new[:, e] = ((u[h, :, e] < r).astype(float) - self.mu[e]) / self.sd[e]
@@ -199,7 +200,7 @@ class CausalModel:
                     # parents keep acting, own inertia uses the un-shifted past, so d does not compound
                     hn = hist.copy()
                     hn[:, :, i] = nat[i]
-                    val = lagged(hn) @ W[i] + c[i] + eps[h, :, i] * s[i]
+                    val = mean_fn(lagged(hn))[:, i] + eps[h, :, i] * s[i]
                     nat[i] = np.column_stack([nat[i][:, 1:], val])
                     new[:, i] = val + d
                 else:
@@ -207,8 +208,8 @@ class CausalModel:
             hist = np.concatenate([hist[:, 1:], new[:, None]], 1)
         return out
 
-    def risk(self, interventions=None, H=15, R=300, bands=False):
-        base = self.rollout(self.params, interventions, H, R)
+    def risk(self, interventions=None, H=15, R=300, bands=False, params=None):
+        base = self.rollout(params or self.params, interventions, H, R)
         if not bands:
             return base
         bs = np.array([self.rollout(p, interventions, H, R // 2, seed=7 + k) for k, p in enumerate(self.boot)])

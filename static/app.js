@@ -6,10 +6,11 @@ const ROLE_NAME = { env: "Environment", ctrl: "Controllable", state: "Internal s
 const N = 180;
 const $ = (s) => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
-const S = { vars: [], keys: [], hist: {}, risk: [], graph: null, sel: null, changes: {}, sensors: false, opts: { spur: true, truth: false, flow: true }, prevEdges: null, nodeVal: {}, cvc: [], recs: null };
+const SID = localStorage.ct_sid || (localStorage.ct_sid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)));
+const S = { engine: "linear", graphOverride: null, vars: [], keys: [], hist: {}, risk: [], graph: null, sel: null, changes: {}, sensors: false, opts: { spur: true, truth: false, flow: true }, prevEdges: null, nodeVal: {}, cvc: [], recs: null };
 
 const api = async (url, opts = {}) => {
-  const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+  const r = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", "X-Session": SID, ...(opts.headers || {}) } });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 };
@@ -32,7 +33,6 @@ async function boot() {
   };
   wireControls();
   await load();
-  connect();
 }
 
 async function load() {
@@ -51,14 +51,21 @@ async function load() {
   $("#log").innerHTML = ""; st.log.slice().reverse().forEach(addLog);
   buildTelemetry(); buildSliders(); renderGraph(); renderAudit(); updateRisk(); updateMeta(st.t, st.version);
   $("#failRate").textContent = pct(st.fail_rate);
+  $("#anomV").textContent = pct(st.anomaly || 0, 0);
+  $("#sourcePill").textContent = `source: ${st.source}${st.shared ? " · shared" : ""}`;
+  $("#ffBtn").disabled = !st.controllable; $("#wiApply").disabled = !st.controllable;
+  if (S.twinId !== st.twin) { S.twinId = st.twin; connect(); }
+  window.onLoadV2 && window.onLoadV2(st);
   refreshAnalysis();
 }
 
 /* ------------------------------------------------------------------ live stream */
 function connect() {
-  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  if (S.ws) { S.ws.onclose = null; S.ws.close(); }
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?sid=" + encodeURIComponent(SID));
+  S.ws = ws;
   ws.onopen = () => { $("#liveDot").classList.remove("off"); };
-  ws.onclose = () => { $("#liveDot").classList.add("off"); $("#livetxt").textContent = "reconnecting…"; setTimeout(connect, 1500); };
+  ws.onclose = () => { $("#liveDot").classList.add("off"); $("#livetxt").textContent = "reconnecting…"; setTimeout(() => S.ws === ws && connect(), 1500); };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.type === "reset") return load();
@@ -67,7 +74,9 @@ function connect() {
     S.risk.push(m.risk); if (S.risk.length > 240) S.risk.shift();
     m.log.forEach(addLog);
     updateTelemetry(); updateRisk(); updateNodeValues(); updateMeta(m.t, m.version);
-    if (m.graph) { S.graph = m.graph; renderGraph(); renderAudit(); refreshAnalysis(); }
+    $("#anomV").textContent = pct(m.anomaly || 0, 0); $("#anomV").style.color = m.anomaly > 0.8 ? "var(--red)" : "";
+    window.onTickV2 && window.onTickV2(m);
+    if (m.graph) { S.graph = m.graph; if (!S.graphOverride) { renderGraph(); renderAudit(); } refreshAnalysis(); window.onGraphV2 && window.onGraphV2(m); }
   };
 }
 
@@ -152,7 +161,7 @@ function layout(g) {
 }
 
 function renderGraph() {
-  const g = S.graph, el = $("#graph"); if (!g) return;
+  const g = S.graphOverride || S.graph, el = $("#graph"); if (!g) return;
   el.innerHTML = "";
   const pos = layout(g);
   const { fwd, back, walk } = reach(g.edges);
@@ -276,10 +285,13 @@ function renderRecs() {
       <div class="bar"><i style="width:${Math.max(0, Math.min(1, x.reduction)) * 100}%"></i></div>
       <div class="chg">risk ${pct(r.p_base, 0)} → <b style="color:var(--green)">${pct(x.p_after, 0)}</b> <span class="muted">(80% CI ${pct(x.ci[0], 0)}–${pct(x.ci[1], 0)})</span></div>
       <div class="why" style="margin-top:6px">${x.feasible ? "" : `Even a ${x.pct}% change only cuts risk by ${pct(x.reduction, 0)}. `}${x.explanation.text}</div>
-      <div class="foot"><span>operating cost index ${x.cost}</span><button class="btn sm" data-sim="${x.key}" data-pct="${x.direction === "decrease" ? -x.pct : x.pct}">Simulate ▸</button></div>
+      <div class="foot"><span>operating cost index ${x.cost}</span><span><button class="btn sm" data-sim="${x.key}" data-pct="${x.direction === "decrease" ? -x.pct : x.pct}">Simulate ▸</button> ${r.controllable && x.feasible ? `<button class="btn sm primary" data-apply="${x.key}" data-pct="${x.signed_pct}">⚡ Apply</button>` : ""}</span></div>
     </div>`).join("");
   const negl = r.negligible.length ? `<div class="negl">Changing ${r.negligible.map((n) => `<b>${n.label}</b>`).join(", ")} produces <b>negligible improvement</b> (&lt;3% at ±10%) on ${failL}: no causal path, so the twin will not recommend it.</div>` : "";
-  $("#recs").innerHTML = (r.recommendations.length ? cards : `<div class="negl">No controllable lever reaches the target.</div>`) + negl;
+  const p = r.plan, planCard = p ? `<div class="rec plan"><span class="rank">⚙ optimiser</span><h3>Combined plan: ${Object.entries(p.changes).map(([k, v]) => `<em>${label(k)}</em> ${v > 0 ? "+" : ""}${v}%`).join(" + ")}</h3>
+      <div class="chg">risk ${pct(r.p_base, 0)} → <b style="color:var(--green)">${pct(p.p_after, 0)}</b> <span class="muted">(80% CI ${pct(p.ci[0], 0)}–${pct(p.ci[1], 0)})</span> · cost ${p.cost}${p.saving != null ? ` · <b style="color:var(--green)">${p.saving} cheaper</b> than best single lever` : ""}</div>
+      <div class="foot"><span>two-lever grid search, common random numbers</span><span><button class="btn sm" data-simplan="1">Simulate ▸</button> ${r.controllable ? `<button class="btn sm primary" data-applyplan="1">⚡ Apply</button>` : ""}</span></div></div>` : "";
+  $("#recs").innerHTML = planCard + (r.recommendations.length ? cards : `<div class="negl">No controllable lever reaches the target.</div>`) + negl;
   const best = r.recommendations.find((x) => x.feasible);
   $("#pRec").textContent = best ? `${best.direction === "decrease" ? "−" : "+"}${best.pct}% ${best.label.split(" ")[0].toLowerCase()}` : "none feasible";
 }
@@ -317,7 +329,7 @@ function physLine(d) {
 
 async function runWhatIf() {
   const changes = Object.fromEntries(Object.entries(S.changes).filter(([, v]) => v));
-  const r = await api("/api/whatif", { method: "POST", body: JSON.stringify({ changes, horizon: S.state.horizon }) });
+  const r = await api("/api/whatif", { method: "POST", body: JSON.stringify({ changes, horizon: S.state.horizon, engine: S.engine }) });
   drawWhatIf(r, changes);
   $("#pSim").textContent = `${(300 + 6 * 150) * 2} runs`;
 }
@@ -366,7 +378,10 @@ function wireControls() {
   $("#wiReset").onclick = () => { S.changes = {}; buildSliders(); runWhatIf(); };
   $("#target").oninput = () => ($("#targetV").textContent = $("#target").value + "%");
   $("#target").onchange = async () => { S.recs = await api(`/api/recommend?target=${$("#target").value / 100}`); renderRecs(); };
-  $("#recs").onclick = (e) => {
+  $("#recs").onclick = async (e) => {
+    if (e.target.closest("[data-applyplan]")) return applyChanges(S.recs.plan.changes);
+    if (e.target.closest("[data-simplan]")) { S.changes = { ...S.recs.plan.changes }; buildSliders(); runWhatIf(); return $("#sliders").closest(".card").scrollIntoView({ behavior: "smooth", block: "center" }); }
+    const ap = e.target.closest("[data-apply]"); if (ap) return applyChanges({ [ap.dataset.apply]: +ap.dataset.pct });
     const b = e.target.closest("[data-sim]"); if (!b) return;
     S.changes = { [b.dataset.sim]: Math.round(+b.dataset.pct) }; buildSliders(); runWhatIf();
     $("#sliders").closest(".card").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -401,7 +416,7 @@ async function upload(f) {
   if (!f) return;
   const fd = new FormData(); fd.append("file", f);
   toast("Learning the causal structure of your data…");
-  const r = await fetch("/api/upload", { method: "POST", body: fd });
+  const r = await fetch("/api/upload", { method: "POST", body: fd, headers: { "X-Session": SID } });
   const j = await r.json();
   if (!r.ok) return toast("Upload failed: " + j.detail);
   $("#upModal").classList.remove("open");
