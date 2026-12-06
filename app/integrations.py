@@ -61,7 +61,8 @@ def status():
          "detail": f"{len(set(s.telegram_chat_ids) | set(st.get('telegram_chats', [])))} chat(s) subscribed" if s.telegram_token else None},
         {"id": "monday", "name": "monday.com", "role": "Incident board (GraphQL)", "on": bool(s.monday_token),
          "detail": f"board {st.get('monday_board')}" if st.get("monday_board") else None},
-        {"id": "sheets", "name": "Google Sheets", "role": "Audit ledger", "on": bool(s.google_sheet_id and Path(s.google_sa_file).exists())},
+        {"id": "sheets", "name": "Google Sheets", "role": "Audit ledger", "on": bool(s.sheets_webhook or (s.google_sheet_id and Path(s.google_sa_file).exists())),
+         "detail": "via Apps Script web app" if s.sheets_webhook else None},
         {"id": "webhook", "name": "Webhooks", "role": "JSON POST to any URL", "on": bool(s.webhook_urls)},
         {"id": "mqtt", "name": "MQTT (HiveMQ)", "role": "Live IoT ingestion", "on": bool(s.mqtt_host)},
         {"id": "prometheus", "name": "Prometheus / Grafana", "role": "/metrics scrape endpoint", "on": True,
@@ -231,6 +232,15 @@ _gtoken = {"tok": None, "exp": 0}
 
 
 def sheets_append(row):
+    if settings.sheets_webhook:              # Apps Script web app: doPost appends the row, then answers with a 302
+        try:
+            r = httpx.post(settings.sheets_webhook, json={"row": row}, timeout=20, follow_redirects=False)
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            _ok("sheets")
+        except Exception as e:
+            _err("sheets", e)
+        return
     if not (settings.google_sheet_id and Path(settings.google_sa_file).exists()):
         return
     try:

@@ -49,6 +49,7 @@ class Settings:
     monday_token = env("MONDAY_API_TOKEN")
     monday_board_id = env("MONDAY_BOARD_ID")
     google_sheet_id = env("GOOGLE_SHEET_ID")
+    sheets_webhook = env("SHEETS_WEBHOOK_URL")                     # Apps Script web app (no service-account key needed)
     google_sa_file = env("GOOGLE_SA_FILE", str(ROOT / "secrets" / "google-service-account.json"))
     webhook_urls = [u for u in env("WEBHOOK_URLS").split(",") if u]
     # MQTT
