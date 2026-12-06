@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CausalTwin · Causal Digital Twin</title>
+  <meta name="description" content="CausalTwin discovers why a system is failing, simulates what-if interventions and recommends the smallest fix.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='7' cy='9' r='4' fill='%234fd1ff'/%3E%3Ccircle cx='7' cy='23' r='4' fill='%23a78bfa'/%3E%3Ccircle cx='25' cy='16' r='5' fill='%23ff5d6c'/%3E%3Cpath d='M10 10 21 15M10 22 21 17' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#4fd1ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+      <rect x="1" y="1" width="38" height="38" rx="11" fill="#0d1424" stroke="url(#lg)" stroke-opacity=".5"/>
+      <path d="M11 13 L27 20 M11 27 L27 20" stroke="url(#lg)" stroke-width="2" class="edge flow"/>
+      <circle cx="11" cy="13" r="3.6" fill="#4fd1ff"/><circle cx="11" cy="27" r="3.6" fill="#a78bfa"/>
+      <circle cx="28" cy="20" r="4.6" fill="#ff5d6c"><animate attributeName="r" values="4.2;5.4;4.2" dur="2s" repeatCount="indefinite"/></circle>
+    </svg>
+    <div><h1>Causal<b>Twin</b></h1><small>WHY IS THE SYSTEM FAILING · SNH-AI-01</small></div>
+  </div>
+  <div class="seg" id="scenarios"></div>
+  <button class="btn sm" id="uploadBtn" title="Run the engine on your own CSV">⤒ Your CSV</button>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="livetxt">connecting…</span></span>
+  <div class="seg" id="speed">
+    <button data-s="0" title="Pause">❚❚</button><button data-s="1" class="on">1×</button><button data-s="5">5×</button><button data-s="20">20×</button>
+  </div>
+  <button class="btn" id="ffBtn" title="Simulate 2 hours instantly and relearn">⏩ +2h</button>
+  <div class="menu" id="faultMenu">
+    <button class="btn danger" id="faultBtn">⚡ Inject fault</button>
+    <div class="list" id="faultList"></div>
+  </div>
+  <button class="btn" id="checkBtn">✓ Brief checklist</button>
+</header>
+
+<section class="pipeline" id="pipeline">
+  <div class="stage" style="--c:#94a3b8"><div class="k">1 · Ingest</div><div class="v" id="pIngest">–</div><div class="s">time-series + event rows in window</div></div>
+  <div class="stage" style="--c:#4fd1ff;--d:.4s"><div class="k">2 · Discover</div><div class="v" id="pDiscover">–</div><div class="s">conditional-Granger causal links</div></div>
+  <div class="stage" style="--c:#fbbf24;--d:.8s"><div class="k">3 · Separate</div><div class="v" id="pSeparate">–</div><div class="s">correlated but not causal</div></div>
+  <div class="stage" style="--c:#a78bfa;--d:1.2s"><div class="k">4 · Simulate</div><div class="v" id="pSim">–</div><div class="s">Monte Carlo do()-rollouts / query</div></div>
+  <div class="stage" style="--c:#34d399;--d:1.6s"><div class="k">5 · Recommend</div><div class="v" id="pRec">–</div><div class="s">smallest effective intervention</div></div>
+  <div class="stage" style="--c:#f472b6;--d:2s"><div class="k">6 · Explain</div><div class="v" id="pExplain">–</div><div class="s">discovery accuracy vs ground truth</div></div>
+</section>
+
+<main>
+  <!-- risk -->
+  <section class="card c3">
+    <h2>Failure risk <span class="tag">live</span></h2>
+    <div class="sub" id="riskSub">Probability of failure in the next 15 steps</div>
+    <div class="gauge">
+      <svg viewBox="0 0 200 130" id="gauge"></svg>
+      <div class="big"><div class="n" id="riskN">–</div><div class="l" id="riskL">P(failure)</div></div>
+    </div>
+    <svg class="riskline" id="riskLine" viewBox="0 0 300 54" preserveAspectRatio="none"></svg>
+    <div class="statrow">
+      <div class="stat"><div class="k">Alarm rate</div><div class="v" id="failRate">–</div></div>
+      <div class="stat"><div class="k">Model version</div><div class="v" id="modelVer">–</div></div>
+    </div>
+  </section>
+
+  <!-- graph -->
+  <section class="card c6 r2">
+    <div class="card-head">
+      <div>
+        <h2>Dynamic causal graph <span class="tag">relearns every 30 steps</span></h2>
+        <div class="sub">Edges survive only if a variable's past predicts another <i>after</i> conditioning on everything else. Click a node to trace its causal paths.</div>
+      </div>
+      <div class="metrics" id="gmetrics"></div>
+    </div>
+    <div class="gtools">
+      <label class="toggle on" id="tgSpur"><input type="checkbox" checked>Spurious correlations</label>
+      <label class="toggle" id="tgTruth"><input type="checkbox">Score vs ground truth</label>
+      <label class="toggle on" id="tgFlow"><input type="checkbox" checked>Flow animation</label>
+    </div>
+    <div class="graphwrap"><svg id="graph" viewBox="0 0 900 520"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--slate)"></i>Environment</span><span><i style="background:var(--cyan)"></i>Controllable</span>
+      <span><i style="background:var(--violet)"></i>Internal state</span><span><i style="background:var(--amber)"></i>Sensor</span>
+      <span><i style="background:var(--pink)"></i>Event</span><span><i style="background:var(--red)"></i>Failure</span>
+      <span><i style="background:var(--pos);height:3px"></i>raises</span><span><i style="background:var(--neg);height:3px"></i>lowers</span>
+      <span><i style="border:1px dashed var(--amber);background:none;height:3px"></i>correlation only</span>
+    </div>
+  </section>
+
+  <!-- recommendations -->
+  <section class="card c3 r2">
+    <h2>Smallest fix <span class="tag">recommender</span></h2>
+    <div class="sub">Minimum single-lever change that reaches the target, ranked by operating cost.</div>
+    <div class="target"><span>Cut risk by</span><input type="range" id="target" min="20" max="80" step="5" value="50"><b class="mono" id="targetV">50%</b></div>
+    <div class="recs" id="recs"></div>
+  </section>
+
+  <!-- telemetry -->
+  <section class="card c3">
+    <h2>Telemetry <span class="tag" id="stepTag">1 step = 1 min</span></h2>
+    <div class="sub">Heterogeneous streams: continuous sensors, setpoints and discrete event logs.</div>
+    <div class="tele" id="tele"></div>
+  </section>
+
+  <!-- what-if -->
+  <section class="card c7">
+    <div class="card-head">
+      <div>
+        <h2>What-if simulator <span class="tag">do-operator</span></h2>
+        <div class="sub">Shift any variable and watch the twin propagate it through the causal graph. Bands = 10–90% across bootstrap models.</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <label class="toggle" id="tgSensors"><input type="checkbox">Intervene on sensors</label>
+        <button class="btn sm" id="wiReset">Reset</button>
+      </div>
+    </div>
+    <div class="wi">
+      <div class="sliders" id="sliders"></div>
+      <div>
+        <div class="verdict" id="verdict">Move a slider to run an intervention.</div>
+        <svg id="wichart" viewBox="0 0 560 230" preserveAspectRatio="none"></svg>
+        <div class="trio">
+          <div class="stat"><div class="k">Causal twin</div><div class="v" id="wiCausal">–</div></div>
+          <div class="stat"><div class="k">Correlation-only ML</div><div class="v" id="wiNaive">–</div></div>
+          <div class="stat"><div class="k">80% interval</div><div class="v" id="wiCI">–</div></div>
+        </div>
+        <div class="expl" id="wiExpl"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- correlation vs causation -->
+  <section class="card c5">
+    <h2>Correlation ≠ causation <span class="tag">separation</span></h2>
+    <div class="sub"><span style="color:#cbd5e1">■</span> |correlation with failure| &nbsp; <span style="color:var(--cyan)">■</span> risk reduction from a 10% intervention</div>
+    <div class="cvc" id="cvc"></div>
+  </section>
+
+  <!-- event log -->
+  <section class="card c5">
+    <h2>Event stream <span class="tag">audit log</span></h2>
+    <div class="sub">Failures, discrete events, operator actions, injected faults and graph changes as they happen.</div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <!-- edge audit -->
+  <section class="card c7">
+    <h2>Edge evidence <span class="tag">confidence layer</span></h2>
+    <div class="sub">Every causal claim with its lag, standardised effect, p-value and bootstrap stability (8 resamples).</div>
+    <div class="audit"><table><thead><tr><th>Cause → effect</th><th>Lag</th><th>β</th><th>p-value</th><th>Stability</th><th id="thTruth">Truth</th></tr></thead><tbody id="audit"></tbody></table></div>
+  </section>
+</main>
+
+<footer>CausalTwin · conditional-independence discovery · structural causal model · Monte Carlo do-calculus · bootstrap confidence. Built for the SpectoV hackathon.</footer>
+
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="checkModal"><div class="box">
+  <h3>Problem brief → where it lives in the app</h3>
+  <div class="muted">Every expected output of SNH-AI-01, mapped to a live component.</div>
+  <div class="grid" id="checkGrid"></div>
+  <div style="text-align:right;margin-top:18px"><button class="btn" data-close>Close</button></div>
+</div></div>
+
+<div class="modal" id="upModal"><div class="box">
+  <h3>Run CausalTwin on your own data</h3>
+  <div class="muted">CSV with a header row, one row per time step, numeric columns only (3–30). Name the failure column <span class="mono">failure</span> (0/1) or put it last. Binary columns are treated as events, the rest as controllable signals. The twin replays your data as a live stream.</div>
+  <label class="drop" id="drop">Drop a CSV here or click to choose<input type="file" id="file" accept=".csv" hidden></label>
+  <div style="display:flex;justify-content:space-between;margin-top:16px">
+    <a class="btn" href="/api/sample.csv">⤓ Sample dataset</a><button class="btn" data-close>Close</button>
+  </div>
+</div></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets / local config
+.env
+*.pem
+*.key
+id_*
+
+# Private learning material: never published
+book/
+*ZeroToHero*
+*zero-to-hero*
+*zero_to_hero*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
