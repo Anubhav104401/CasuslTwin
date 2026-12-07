@@ -39,7 +39,7 @@ def facts(tw, rec=None):
         now, prev = data[-5:, i].mean(), data[-H - 5:-H, i].mean()
         movers.append({"key": meta["key"], "label": meta["label"], "unit": meta["unit"], "now": round(float(now), meta["dp"]),
                        "delta_sigma": round(float((now - prev) / m.sd[i]), 2), "delta_pct": _pct(float(now), float(prev)),
-                       "causal": bool(m.paths(i))})
+                       "causal": bool(m.paths(i)), "role": meta["role"]})
     movers.sort(key=lambda x: -abs(x["delta_sigma"]))
     slope = float(np.polyfit(np.arange(len(rh[-30:])), rh[-30:], 1)[0]) if len(rh) >= 10 else 0.0
     rc = tw.root_cause()
@@ -77,7 +77,7 @@ def tickers(f):
            t("Hazard vs normal", f["hazard_now"] / max(f["hazard_normal"], 1e-9), None, fmt="x")]
     for mv in f["top_movers"][:3]:
         out.append({"label": mv["label"], "value": mv["now"], "unit": mv["unit"], "delta": mv["delta_pct"], "sigma": mv["delta_sigma"],
-                    "fmt": "num", "causal": mv["causal"], "good_down": None})
+                    "fmt": "num", "causal": mv["causal"], "role": mv["role"], "good_down": None})
     return out
 
 
@@ -88,14 +88,17 @@ def template(f):
     mood = "elevated" if risk > 0.6 else "moderate" if risk > 0.3 else "low"
     arrow = "" if ch is None else (f" ({'▲' if ch > 0 else '▼'} {abs(ch):.0%} vs an hour ago)")
     rc = f["root_cause"]
-    driver = rc[0]["driver"] if rc else "no dominant driver"
-    up = f" pushed by {', '.join(rc[0]['upstream'])}" if rc and rc[0]["upstream"] else ""
-    head = f"{f['failure']} risk is {mood} at {risk:.0%}{arrow}; main driver: {driver}{up}."
+    if rc and f["hazard_now"] > f["hazard_normal"] * 1.1 and rc[0]["share_of_risk"] > 0:
+        up = f" pushed by {', '.join(rc[0]['upstream'])}" if rc[0]["upstream"] else ""
+        tail = f"main driver: {rc[0]['driver']}{up}."
+    else:
+        tail = "hazard is at or below its normal level, no driver stands out."
+    head = f"{f['failure']} risk is {mood} at {risk:.0%}{arrow}; {tail}"
     mv = f["top_movers"][0] if f["top_movers"] else None
     s = [head]
     if mv:
         s.append(f"Biggest mover: {mv['label']} {'+' if mv['delta_sigma'] > 0 else ''}{mv['delta_sigma']}σ in the last hour"
-                 + ("" if mv["causal"] else " (a symptom, not a cause)") + ".")
+                 + ("" if mv["causal"] else " (a symptom, not a cause)" if mv["role"] == "sensor" else " (no causal path to failure)") + ".")
     s.append(f"Alarms: {f['alarms_last_hour']} this hour vs {f['alarms_prev_hour']} the hour before.")
     if f["recent_graph_changes"]:
         s.append("Structure change: " + f["recent_graph_changes"][0] + ".")

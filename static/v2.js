@@ -24,6 +24,7 @@ async function applyChanges(changes) {
 function showTab(t) {
   V2.tab = t;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  if (location.hash.slice(1) !== t) history.replaceState(null, "", t === "control" ? location.pathname + location.search : "#" + t);
   document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + t));
   clearInterval(V2.timer);
   const R = RENDER[t]; if (!R) return;
@@ -62,7 +63,7 @@ async function renderInsights() {
   }
   const [d, rc] = await Promise.all([api("/api/insight"), api("/api/rootcause")]);
   const fmtT = (t) => t.fmt === "pct" ? pct(t.value || 0, 0) : t.fmt === "int" ? t.value : t.fmt === "x" ? (+t.value).toFixed(1) + "×" : `${fmt(t.value, 1)} <small class="muted">${esc(t.unit)}</small>`;
-  $("#tickers").innerHTML = d.tickers.map((t) => `<div class="tick"><div class="k">${esc(t.label)}${t.causal === false ? ` <span class="badge warn">symptom</span>` : t.causal ? ` <span class="badge ok">cause</span>` : ""}</div>
+  $("#tickers").innerHTML = d.tickers.map((t) => `<div class="tick"><div class="k">${esc(t.label)}${t.causal ? ` <span class="badge ok">cause</span>` : t.causal === false ? (t.role === "sensor" ? ` <span class="badge warn">symptom</span>` : ` <span class="badge">no effect</span>`) : ""}</div>
     <div class="v">${fmtT(t)}</div><div class="d">${t.good_down === null ? (t.delta == null ? "" : `<span class="flat">${t.delta > 0 ? "▲" : "▼"} ${Math.abs(t.delta * 100).toFixed(1)}%</span> · ${t.sigma > 0 ? "+" : ""}${t.sigma}σ`) : chg(t.delta, t.good_down)}</div></div>`).join("");
   const ins = d.insight;
   $("#aiEngine").textContent = ins.engine.startsWith("gemini") ? "Gemini" : ins.engine;
@@ -275,3 +276,6 @@ $("#wiApply").onclick = () => {
   if (!Object.keys(ch).length) return toast("Move a controllable slider first.");
   applyChanges(ch);
 };
+// deep links: /#insights, /#models … open that tab (shareable, and used for README screenshots)
+{ const h = location.hash.slice(1); if (RENDER[h]) V2.tab = h; }
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (RENDER[h]) showTab(h); });

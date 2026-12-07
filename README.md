@@ -11,6 +11,16 @@ Most predictive-maintenance models say *"82% failure probability"*. CausalTwin s
 
 ![python](https://img.shields.io/badge/python-3.12-blue) ![onnx](https://img.shields.io/badge/inference-ONNX%20Runtime-a78bfa) ![llm](https://img.shields.io/badge/LLM-Gemini%20(grounded)-4fd1ff) ![db](https://img.shields.io/badge/DB-TimescaleDB-34d399)
 
+![Control room: live causal graph, failure risk and the smallest fix](docs/img/control.png)
+
+| AI insights (grounded LLM + Shapley root cause) | Model zoo (accuracy is not advice) |
+|---|---|
+| ![AI insights](docs/img/insights.png) | ![Model zoo](docs/img/models.png) |
+| **Incidents and verified fixes** | **3D / AR twin** |
+| ![Incidents](docs/img/incidents.png) | ![3D twin](docs/img/twin3d.png) |
+
+> **Fastest way to judge it:** open the app and press **▶ Guided demo** (or go to `/?demo`). Twelve narrated steps perform every action themselves in about three minutes. Every tab is also a deep link: `/#insights`, `/#incidents`, `/#models`, `/#twin3d`, `/#integrations`.
+
 ## What it does
 
 | Brief requirement | How CausalTwin does it | Where in the UI |
@@ -49,6 +59,8 @@ pytest -q                     # engine, models, closed loop, API
 ```
 
 ## Demo script (4 minutes)
+
+The **▶ Guided demo** button plays this script automatically. To present it by hand:
 
 1. **The problem.** The gauge shows the risk; the graph shows *why*.
 2. **Correlation trap.** *Acoustic emission* is the most correlated variable, yet marked spurious. In the what-if, enable *Intervene on sensors* and push it −30%: the twin predicts no change; gradient boosting predicts a big drop. The Model zoo shows GBM has the higher AUC: accuracy is not advice.
