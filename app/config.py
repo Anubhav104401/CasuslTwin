@@ -15,6 +15,7 @@ def _load_dotenv():
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
+        v = v.split(" #", 1)[0]                     # allow "KEY=value   # comment"
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
