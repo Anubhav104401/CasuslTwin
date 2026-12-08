@@ -496,6 +496,10 @@ def graph_version(v: int, tw: Twin = Depends(twin_of)):
 def incidents(tw: Twin = Depends(twin_of)):
     cur = tw.incident and {k: v for k, v in tw.incident.items() if k != "db_id"}
     hist = [{k: v for k, v in r.items() if k != "external"} for r in db.recent("incidents", scenario=tw.scn["id"], limit=25)]
+    live = tw.incident and tw.incident.get("db_id")
+    for h in hist:                                 # "open" rows left by twins that were since closed or evicted
+        if h.get("status") == "open" and h.get("id") != live:
+            h["status"] = "ended"
     fails = [{"t": e["t"], "ts": e["ts"]} for e in tw.log if e["kind"] == "failure"][:20]
     return {"current": cur, "history": hist, "failures": fails}
 
@@ -525,7 +529,9 @@ async def fastforward(steps: int = 120, tw: Twin = Depends(twin_of)):
         # A fast-forward with a fault injected is the demo of "break it": if risk is clearly elevated, open the
         # incident now instead of waiting for three more live ticks above the line.
         faulty = bool(tw.sim and tw.sim.active_faults)
-        events.append(tw.check_incident(risk, th, force=faulty and risk >= th - 0.25))
+        # Same for the way back: faults cleared and risk under the line closes the incident at once.
+        events.append(tw.check_incident(risk, th, force=(faulty and risk >= th - 0.25) if tw.incident is None
+                                        else (not faulty and risk < th)))
     for ev in events:
         if ev == "opened" and tw.incident:
             asyncio.create_task(alert("incident", tw, tw.incident))

@@ -291,7 +291,7 @@ class Twin:
         else:
             inc["peak"] = max(inc["peak"], risk)
             recent = [r["risk"] for r in list(self.risk_hist)[-8:]]
-            if max(recent) < threshold - 0.1:
+            if max(recent) < threshold - 0.1 or (force and risk < threshold):
                 inc["status"], inc["t_end"] = "resolved", self.t
                 db.update_incident(inc.get("db_id"), status="resolved", t_end=self.t, peak_risk=inc["peak"])
                 self.note("resolved", f"Incident resolved after {self.t - inc['t_start']} steps (peak {inc['peak']:.0%})", None)

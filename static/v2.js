@@ -232,7 +232,7 @@ window.onTickV2 = (m) => {
   if (V2.tab === "models") drawSpark();
   const b = $("#incBanner");
   if (m.incident) {
-    b.innerHTML = `<span>🚨</span><span class="grow"><b>Incident #${esc(m.incident.id)}</b> open since t=${m.incident.t_start} · peak risk ${pct(m.incident.peak, 0)}. Alerts sent to live channels.</span><button class="btn sm" data-go="insights">Why?</button><button class="btn sm primary" data-go="incidents">Fix it</button>`;
+    b.innerHTML = `<span>🚨</span><span class="grow"><b>Incident #${esc(m.incident.id)}</b> open since t=${m.incident.t_start} · peak risk ${pct(m.incident.peak, 0)}. Alerts sent to live channels.</span><button class="btn sm" data-go="insights">Why?</button><button class="btn sm primary" data-fix="1">Fix it</button>`;
     b.classList.add("on");
   } else b.classList.remove("on");
 };
@@ -267,7 +267,26 @@ $("#tt").oninput = debounce(async () => {
 
 /* ------------------------------------------------------------------ wiring */
 $("#tabs").onclick = (e) => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); };
-$("#incBanner").onclick = (e) => { const b = e.target.closest("[data-go]"); if (b) showTab(b.dataset.go); };
+$("#incBanner").onclick = (e) => {
+  if (e.target.closest("[data-fix]")) return fixIncident(e.target.closest("[data-fix]"));
+  const b = e.target.closest("[data-go]"); if (b) showTab(b.dataset.go);
+};
+// One-click remedy: clear injected faults, apply the twin's own smallest fix, fast-forward so the loop closes.
+async function fixIncident(btn) {
+  if (!S.state?.controllable) return toast("This source is read-only: the twin can advise but not actuate.");
+  btn.disabled = true; btn.textContent = "Fixing…";
+  try {
+    await api("/api/fault/clear", { method: "POST" });
+    $("#faultList").querySelectorAll(".active").forEach((x) => x.classList.remove("active"));
+    const r = await api(`/api/recommend?target=${+$("#target").value / 100}`);
+    const best = r.recommendations.find((x) => x.feasible);
+    if (best) await applyChanges({ [best.key]: best.signed_pct });
+    toast(`Faults cleared${best ? `, applied ${chList({ [best.key]: best.signed_pct })}` : ""}. Fast-forwarding 2 hours to verify…`);
+    await api("/api/fastforward?steps=120", { method: "POST" });
+    showTab("incidents");
+  } catch (err) { toast("Fix failed: " + err.message); }
+  btn.disabled = false; btn.textContent = "Fix it";
+}
 $("#engineSeg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.e === "neural" && !confirmNeural()) return;
