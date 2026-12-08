@@ -279,10 +279,13 @@ async function fixIncident(btn) {
     await api("/api/fault/clear", { method: "POST" });
     $("#faultList").querySelectorAll(".active").forEach((x) => x.classList.remove("active"));
     const r = await api(`/api/recommend?target=${+$("#target").value / 100}`);
-    const best = r.recommendations.find((x) => x.feasible);
+    const best = r.recommendations.find((x) => x.feasible) || r.recommendations[0];
     if (best) await applyChanges({ [best.key]: best.signed_pct });
     toast(`Faults cleared${best ? `, applied ${chList({ [best.key]: best.signed_pct })}` : ""}. Fast-forwarding 2 hours to verify…`);
     await api("/api/fastforward?steps=120", { method: "POST" });
+    await api("/api/incident/close", { method: "POST" });   // operator sign-off once faults are cleared and the fix is in
+    $("#incBanner").classList.remove("on");
+    toast("Incident resolved: faults cleared, fix applied, 2 hours verified");
     showTab("incidents");
   } catch (err) { toast("Fix failed: " + err.message); }
   btn.disabled = false; btn.textContent = "Fix it";

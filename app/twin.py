@@ -301,6 +301,16 @@ class Twin:
 
     last_incident = None
 
+    def close_incident(self, why="closed by operator"):
+        inc = self.incident
+        if inc is None:
+            return None
+        inc["status"], inc["t_end"] = "resolved", self.t
+        db.update_incident(inc.get("db_id"), status="resolved", t_end=self.t, peak_risk=inc["peak"])
+        self.note("resolved", f"Incident {why} after {self.t - inc['t_start']} steps (peak {inc['peak']:.0%})", None)
+        self.last_incident, self.incident = inc, None
+        return "resolved"
+
     # ------------------------------------------------------------------ faults
     def inject(self, name):
         if not self.sim:

@@ -513,6 +513,17 @@ async def fault(name: str, tw: Twin = Depends(twin_of)):
     return {"ok": True}
 
 
+@app.post("/api/incident/close")
+async def incident_close(tw: Twin = Depends(twin_of)):
+    """Operator sign-off after Fix it: faults cleared and the fix applied, so the incident is closed."""
+    async with P.lock:
+        ev = tw.close_incident("resolved by Fix it")
+    if ev:
+        asyncio.create_task(alert("resolved", tw, tw.last_incident))
+        await send(tw.id, {"type": "reset"})
+    return {"ok": True, "closed": bool(ev)}
+
+
 @app.post("/api/fastforward")
 async def fastforward(steps: int = 120, tw: Twin = Depends(twin_of)):
     if not tw.controllable:
