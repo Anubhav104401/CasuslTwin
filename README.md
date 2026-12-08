@@ -19,6 +19,8 @@ Most predictive-maintenance models say *"82% failure probability"*. CausalTwin s
 | **Incidents and verified fixes** | **3D / AR twin** |
 | ![Incidents](docs/img/incidents.png) | ![3D twin](docs/img/twin3d.png) |
 
+> **Live demo:** https://causaltwin.duckdns.org (guided tour: https://causaltwin.duckdns.org/?demo)
+>
 > **Fastest way to judge it:** open the app and press **▶ Guided demo** (or go to `/?demo`). Twelve narrated steps perform every action themselves in about three minutes. Every tab is also a deep link: `/#insights`, `/#incidents`, `/#models`, `/#twin3d`, `/#integrations`.
 
 ## What it does
