@@ -372,3 +372,4 @@ header .pill { padding: 5px 9px; }
 .ab-log .ch.bad{background:rgba(255,93,108,.13);color:#fda4af}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .alert-box [hidden]{display:none!important}
+.alert-fab.spot{position:fixed;z-index:61}

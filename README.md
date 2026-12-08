@@ -6,7 +6,7 @@
 >
 > 🌐 **Live:** https://causaltwin.duckdns.org  ·  ▶ **Guided demo (3 min, plays itself):** https://causaltwin.duckdns.org/?demo  ·  🔌 **Developer guide:** https://causaltwin.duckdns.org/connect
 
-![python](https://img.shields.io/badge/python-3.12-blue) ![fastapi](https://img.shields.io/badge/API-FastAPI-009688) ![onnx](https://img.shields.io/badge/inference-ONNX%20Runtime-a78bfa) ![llm](https://img.shields.io/badge/LLM-Gemini%20(grounded)-4fd1ff) ![db](https://img.shields.io/badge/DB-TimescaleDB-34d399) ![mqtt](https://img.shields.io/badge/IoT-HiveMQ%20MQTT-f0b429) ![tests](https://img.shields.io/badge/tests-10%20passing-brightgreen)
+![python](https://img.shields.io/badge/python-3.12-blue) ![fastapi](https://img.shields.io/badge/API-FastAPI-009688) ![onnx](https://img.shields.io/badge/inference-ONNX%20Runtime-a78bfa) ![llm](https://img.shields.io/badge/LLM-Gemini%20(grounded)-4fd1ff) ![db](https://img.shields.io/badge/DB-TimescaleDB-34d399) ![mqtt](https://img.shields.io/badge/IoT-HiveMQ%20MQTT-f0b429) ![tests](https://img.shields.io/badge/tests-13%20passing-brightgreen)
 
 ![Control room: live causal graph, failure risk and the smallest fix](docs/img/control.png)
 
@@ -20,7 +20,8 @@
 <td><b>🧠 Model zoo (ONNX)</b><br><img src="docs/img/models.png" alt="Model zoo"></td>
 </tr>
 <tr>
-<td colspan="2"><b>🔌 Integrations (Slack, Telegram, Gmail, monday.com, Sheets, MQTT)</b><br><img src="docs/img/integrations.png" alt="Integrations"></td>
+<td><b>🔔 Get alerts on your phone (your own e-mail, Telegram, Slack, Discord)</b><br><img src="docs/img/alerts.png" alt="Personal alerts panel"></td>
+<td><b>🔌 Integrations (Slack, Telegram, Gmail, monday.com, Sheets, MQTT)</b><br><img src="docs/img/integrations.png" alt="Integrations"></td>
 </tr>
 </table>
 
@@ -63,13 +64,14 @@ It does this continuously on a live stream, relearning the causal graph every 30
 
 ## How to judge it in 3 minutes
 
-1. Open **https://causaltwin.duckdns.org/?demo**. The **guided demo** starts by itself: 12 narrated steps that perform every action on the live system (you only press *Next*).
+1. Open **https://causaltwin.duckdns.org/?demo**. The **guided demo** starts by itself: 13 narrated steps that perform every action on the live system (you only press *Next*).
 2. Or drive it yourself:
    - Look at the **gauge** (risk) and the **graph** (why).
    - In *What-if*, tick **Intervene on sensors** and push **Acoustic emission −30%**: the causal twin predicts no change, the correlation model predicts a big drop. That is the correlation trap.
    - Press **⚡ Apply** on the best fix. Fifteen steps later the *Incidents & fixes* tab shows predicted vs realised vs without-fix.
    - **⚡ Inject fault → Lubrication loss**, then **⏩ +2h**: a new causal edge appears and an incident opens; alerts go to Slack, Telegram, email, monday.com and Google Sheets.
-3. Every tab is a deep link: [`/#insights`](https://causaltwin.duckdns.org/#insights) · [`/#incidents`](https://causaltwin.duckdns.org/#incidents) · [`/#models`](https://causaltwin.duckdns.org/#models) · [`/#twin3d`](https://causaltwin.duckdns.org/#twin3d) · [`/#integrations`](https://causaltwin.duckdns.org/#integrations)
+3. **Get the alert yourself.** Press the glowing **🔔 Get alerts on your phone** button (bottom left, or open [`/#alerts`](https://causaltwin.duckdns.org/#alerts)). Enter your e-mail, tap **Connect Telegram** and press *Start* in the bot, pick your own risk line, then press **⚡ Simulate a failure & get warned**. Within a minute the warning, with its root cause and the smallest fix, lands in your inbox and on your phone.
+4. Every tab is a deep link: [`/#insights`](https://causaltwin.duckdns.org/#insights) · [`/#incidents`](https://causaltwin.duckdns.org/#incidents) · [`/#models`](https://causaltwin.duckdns.org/#models) · [`/#twin3d`](https://causaltwin.duckdns.org/#twin3d) · [`/#integrations`](https://causaltwin.duckdns.org/#integrations)
 
 ---
 
@@ -128,10 +130,11 @@ flowchart LR
 | **Incidents & fixes** | Incidents with root cause, duration and peak risk; every applied fix with predicted vs realised vs counterfactual risk; calibration error | Proves the twin's predictions hold up in reality |
 | **Model zoo** | GBM vs causal model AUC, feature reliance with *not causal* tags, Isolation Forest anomaly stream, neural SCM training, calibration chart | Shows *why* a causal model is needed even when a black box scores higher |
 | **3D / AR twin** | three.js scene of the live graph: glowing nodes with values, pulsing edges, click for details; **WebXR AR** on supported phones | A tangible, spatial view of the system for operators and judges |
+| **🔔 Get alerts** (floating button, `/#alerts`) | A panel where *any visitor* routes alerts to themselves: name, e-mail, Telegram (one-tap deep link), optional Slack or Discord webhook, their own risk threshold, *watch my twin* or *the live edge machine*, **Send me a test alert**, **Simulate a failure & get warned**, and a live delivery log with ✓ per channel | Out of the box, alerts go to the owner. This makes the notification pipeline something a judge can feel on their own phone in under a minute |
 | **Integrations** | Status of every connected service, alert counters and errors, *Send test alert* | Shows the twin plugged into real tools |
 | **Connect your system** (`/connect`) | Developer guide: REST, MQTT, edge agent, CSV rules, webhooks, metrics, gateway pattern | How a real plant would plug in |
 
-The **▶ Guided demo** button walks through all of it in 12 narrated steps, and **✓ Brief checklist** maps every requirement to the live feature.
+The **▶ Guided demo** button walks through all of it in 13 narrated steps, and **✓ Brief checklist** maps every requirement to the live feature.
 
 ---
 
@@ -159,8 +162,9 @@ Every integration is **optional**: without a key the app still runs and shows th
 |---|---|---|---|
 | **Google Gemini** | AI highlight, next actions and *Ask the twin* chat | REST `generateContent`, JSON mode, grounded on a fact sheet; falls back to a lighter model when busy and to a deterministic writer when offline | Strong, cheap, fast model with a JSON output mode; grounding keeps it from inventing numbers |
 | **Slack** | Incident alerts with an **✅ Apply fix** button | Incoming webhook with **Block Kit** messages; button presses come back to `/api/integrations/slack/actions`, verified with Slack's **HMAC-SHA256 signing secret** and a 5-minute replay window | Where operations teams already talk; one click from alert to action |
-| **Telegram** | Phone alerts with inline *Apply fix* / *Ignore* buttons, `/status` command | Bot API with long polling (no public webhook needed); subscribers register by pressing *Start* | Instant mobile push, free, works anywhere |
-| **Gmail (SMTP)** | HTML incident emails | SMTP with STARTTLS on port 587 and a Google **app password** | Universal; reaches managers who are not on chat tools |
+| **Telegram** | Phone alerts with inline *Apply fix* / *Ignore* buttons, `/status` and `/stop` commands | Bot API with long polling (no public webhook needed). The alerts panel gives each visitor a deep link `t.me/<bot>?start=sub_<id>`, so pressing *Start* links that chat to *their* subscription | Instant mobile push, free, works anywhere |
+| **Discord** | Personal alerts for visitors who live on Discord | Channel webhook with a rich embed; only `discord.com/api/webhooks/…` URLs are accepted | Many engineering teams and students use Discord rather than Slack |
+| **Gmail (SMTP)** | HTML incident emails to the owner, and personal warnings to anyone who subscribes (greeting, root cause, smallest fix, one-click unsubscribe) | SMTP with STARTTLS on port 587 and a Google **app password** | Universal; reaches managers who are not on chat tools |
 | **monday.com** | Incident board: one item per incident, updated with the root cause and resolved automatically | **GraphQL API** (`create_board`, `create_item`, `create_update`, `change_simple_column_value`); the board is created on first use | Shows the twin feeding a real work-management tool; GraphQL lets one request create an item with all its columns |
 | **Google Sheets** | Append-only **audit ledger** of every alert, applied fix and verification | Sheets API v4 with a **service account** (JWT via `google-auth`), or an Apps Script web app when keys are blocked | A tamper-evident, shareable log anyone can open; no database access needed |
 | **HiveMQ (MQTT)** | Streams live telemetry from the edge device into the twin | MQTT 3.1.1 with QoS 1; the broker runs inside the deployment (`hivemq/hivemq4`), the app subscribes and the edge agent publishes | MQTT is the IIoT standard; HiveMQ is a production-grade broker used in industry |
@@ -214,18 +218,19 @@ app/
   zoo.py           GBM, Isolation Forest, neural SCM → ONNX Runtime
   twin.py          live twin: window, relearning, what-if, recommender, optimiser, closed loop, incidents, Shapley
   insights.py      fact sheet → tickers, Gemini/template insight, grounded chat
-  integrations.py  email, Slack, Telegram, monday.com, Sheets, webhooks
+  integrations.py  email, Slack, Telegram, Discord, monday.com, Sheets, webhooks
+  subscribers.py   personal alert subscriptions: validation, threshold crossings, cooldowns, delivery log
   ingest.py        MQTT subscriber
   db.py            SQLAlchemy Core: SQLite or TimescaleDB hypertable
   config.py        settings from .env
   main.py          FastAPI: sessions, REST, WebSocket loop, alerts, metrics
 edge/device.py     reference edge agent (MQTT or REST)
-static/            index.html + app.js + v2.js + tour.js (UI), ar.html (three.js/WebXR), connect.html (developer guide)
+static/            index.html + app.js + v2.js + tour.js + alerts.js (UI), ar.html (three.js/WebXR), connect.html (developer guide)
 deploy/            Caddyfile, setup_vm.sh, update.sh, Grafana dashboard, Apps Script ledger
 tests/             engine, models, closed loop, insights, API security and sessions
 ```
 
-**API at a glance:** `GET /api/state` · `POST /api/whatif` · `GET /api/recommend` · `POST /api/apply` · `GET /api/rootcause` · `GET /api/insight` · `POST /api/chat` · `GET /api/models` · `GET /api/incidents` · `GET /api/graph/history` · `POST /api/ingest/{name}` · `POST /api/upload` · `WS /ws` · `GET /metrics`
+**API at a glance:** `GET /api/state` · `POST /api/whatif` · `GET /api/recommend` · `POST /api/apply` · `GET /api/rootcause` · `GET /api/insight` · `POST /api/chat` · `GET /api/models` · `GET /api/incidents` · `GET /api/graph/history` · `POST /api/ingest/{name}` · `POST /api/upload` · `GET|POST|DELETE /api/alerts/me` · `POST /api/alerts/test` · `WS /ws` · `GET /metrics`
 
 ---
 
@@ -233,6 +238,7 @@ tests/             engine, models, closed loop, insights, API security and sessi
 
 - **Secrets never in git.** All keys live in `.env` and `secrets/` (gitignored), copied to the server over SSH. Bot tokens are kept out of logs.
 - **Signed inputs.** Slack button presses are verified with HMAC-SHA256 and a replay window; *Apply* buttons carry random, single-purpose tokens that expire after an hour; ingest needs an API key; `/metrics` needs a bearer token.
+- **Personal alerts can't be turned into a spam cannon.** Strict e-mail and webhook validation (Slack and Discord hosts only, so no server-side requests to internal addresses), hysteresis plus a 90 s cooldown per subscriber, test sends limited to 8 an hour, a daily e-mail cap, and an unsubscribe link with a secret key in every e-mail. The browser never sees the session id or the unsubscribe key.
 - **Isolation and limits.** Every visitor gets their own twin session (`X-Session`), so judges cannot disturb each other; a token-bucket rate limiter protects the API.
 - **Locked-down server.** Only ports 22 (SSH key only), 80 and 443 are open; the database, broker and app are reachable only inside Docker's private network.
 - **Graceful degradation.** No Gemini key → deterministic writer. Model busy → lighter model. No database → in-memory. A failing alert channel never blocks the others.
@@ -248,7 +254,7 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 cp .env.example .env              # optional: add integration keys
 uvicorn app.main:app --reload     # open http://localhost:8000
-pytest -q                         # 10 tests: engine, models, closed loop, insights, API
+pytest -q                         # 13 tests: engine, models, closed loop, insights, API, alerts
 ```
 
 Stream a simulated machine into it: `python -m edge.device --rest http://localhost:8000` (or over MQTT with `MQTT_HOST` set).

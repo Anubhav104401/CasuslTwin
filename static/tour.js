@@ -34,7 +34,9 @@ const STEPS = [
   { title: "See it in 3D / AR", tab: "twin3d", spot: "#tab-twin3d",
     text: "The same live graph in three.js. On an AR-capable phone, open it full screen and tap <b>Start AR</b> to put the twin on your desk." },
   { title: "Plug in your own system", tab: "integrations", spot: "#tab-integrations",
-    text: "Real machines stream in over REST or MQTT (HiveMQ), metrics go to Prometheus/Grafana, and the developer guide shows how to connect anything. Thanks for watching!" },
+    text: "Real machines stream in over REST or MQTT (HiveMQ), metrics go to Prometheus/Grafana, and the developer guide shows how to connect anything." },
+  { title: "Now get the alert yourself", tab: "control", spot: "#alertFab",
+    text: "Press <b>🔔 Get alerts on your phone</b>: add your e-mail or tap <b>Connect Telegram</b>, pick your own risk line, then <b>Simulate a failure</b>. The warning, with its root cause and smallest fix, lands on your phone. Thanks for watching!" },
 ];
 
 function tourUI() {

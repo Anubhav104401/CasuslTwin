@@ -21,6 +21,7 @@ A typical model says *"82% chance of failure"*. It cannot say what to change, an
 ## Beyond the brief
 - **Closed loop:** one click applies a fix to the running system; 15 steps later the twin compares predicted risk, realised risk and a counterfactual replay *without* the fix.
 - **Incidents and alerts:** hysteresis-based incidents with Slack, Telegram, email, monday.com, Google Sheets and webhook notifications, each with an *Apply fix* action.
+- **Get alerts yourself:** a glowing *Get alerts on your phone* button lets any visitor route warnings to their own e-mail, Telegram (one-tap link), Slack or Discord, set their own risk threshold, and press *Simulate a failure* to watch the warning arrive.
 - **Model zoo on ONNX Runtime:** gradient boosting (higher AUC, 0.88) next to the causal model (0.79) to show that accuracy is not advice; Isolation Forest early warning; neural SCM.
 - **Honesty metrics:** discovery precision 1.00 and recall 0.88 against the simulator's hidden ground truth, plus a calibration chart of past forecasts against outcomes.
 - **3D / WebXR twin** of the live graph, viewable in AR on a phone.

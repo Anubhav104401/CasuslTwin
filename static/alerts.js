@@ -37,7 +37,7 @@
     tg.style.display = m.channels.telegram ? "" : "none";
     tg.classList.toggle("linked", !!sub?.telegram);
     $("#tgState").textContent = sub?.telegram ? "✓ Linked. Alerts arrive in your Telegram chat (send /stop there to unlink)."
-      : `Opens @${m.channels.bot || "the bot"}: tap Start and this chat is linked to you.`;
+      : (m.channels.bot ? `Opens @${m.channels.bot}` : "Opens our bot") + ": tap Start and this chat is linked to you.";
     $("#tgBtn").textContent = sub?.telegram ? "Re-link" : "Connect Telegram";
     // actions
     const hasCh = sub && (sub.email || sub.telegram || sub.slack || sub.discord);
@@ -142,5 +142,8 @@
     } catch (err) { toast(err.message); }
   };
 
-  refresh(true).then(schedule);
+  refresh(true).then(() => {
+    schedule();
+    if (location.hash === "#alerts" || new URLSearchParams(location.search).has("alerts")) $("#alertFab").click();
+  });
 })();
