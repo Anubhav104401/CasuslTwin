@@ -373,3 +373,9 @@ header .pill { padding: 5px 9px; }
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .alert-box [hidden]{display:none!important}
 .alert-fab.spot{position:fixed;z-index:61}
+/* once subscribed the button shrinks to a small pill so it doesn't cover content */
+.alert-fab.on { padding: 8px 14px 8px 10px; gap: 8px; }
+.alert-fab.on .bell { font-size: 17px; animation: none; }
+.alert-fab.on .ring { display: none; }
+.alert-fab.on .txt small { display: none; }
+.alert-fab.on .txt b { font-size: 13px; }

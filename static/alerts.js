@@ -60,7 +60,7 @@
     // floating button
     const fab = $("#alertFab");
     fab.classList.toggle("on", !!hasCh);
-    fab.querySelector("b").textContent = hasCh ? `Alerts on · ${sub.name}` : "Get alerts on your phone";
+    fab.querySelector("b").textContent = hasCh ? (sub.name && sub.name !== "there" ? `Alerts on · ${sub.name}` : "Alerts on") : "Get alerts on your phone";
     fab.querySelector("small").textContent = hasCh ? `warning at ${Math.round(sub.threshold * 100)}% · ${[sub.email && "e-mail", sub.telegram && "Telegram", sub.slack && "Slack", sub.discord && "Discord"].filter(Boolean).join(" · ")}`
       : "e-mail · Telegram · Slack · Discord";
   }
