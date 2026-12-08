@@ -57,7 +57,7 @@ async function renderInsights() {
       drawChat();
     };
     $("#chatGo").onclick = () => ask($("#chatQ").value);
-    $("#chatQ").onkeydown = (e) => e.key === "Enter" && ask($("#chatQ").value);
+    $("#chatQ").addEventListener("keydown", (e) => { if (e.key === "Enter") ask($("#chatQ").value); });
     $("#chatChips").onclick = (e) => e.target.classList.contains("chip") && ask(e.target.textContent);
     drawChat();
   }
