@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import logging
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -44,6 +45,47 @@ M_RELEARN = Histogram("causaltwin_relearn_seconds", "Time to relearn the causal 
 M_HTTP = Histogram("causaltwin_http_seconds", "HTTP latency", ["path", "method"])
 
 
+# ---------------------------------------------------------------- warm spares
+# Building a twin (simulate a window, discover the graph, train + export the zoo) takes seconds on a small VM.
+# Keep one ready-made twin per scenario so a visitor or a scenario switch gets one instantly; refill in the background.
+SPARE, _building, _spare_lock = {}, set(), threading.Lock()
+
+
+def _build(scid):
+    tw = Twin(scid)
+    tw.current_risk()
+    return tw
+
+
+def _refill(scid):
+    with _spare_lock:
+        if scid in SPARE or scid in _building:
+            return
+        _building.add(scid)
+
+    def run():
+        try:
+            tw = _build(scid)
+            with _spare_lock:
+                SPARE[scid] = tw
+        except Exception as e:                     # a failed spare only means the next switch builds inline
+            log.warning("spare twin %s failed: %s", scid, e)
+        finally:
+            with _spare_lock:
+                _building.discard(scid)
+    threading.Thread(target=run, daemon=True, name=f"spare-{scid}").start()
+
+
+def fresh_twin(scid):
+    with _spare_lock:
+        tw = SPARE.pop(scid, None)
+    if tw is None:
+        tw = _build(scid)
+    tw.last_seen = time.time()
+    _refill(scid)
+    return tw
+
+
 # ---------------------------------------------------------------- session pool
 class Pool:
     def __init__(self):
@@ -62,8 +104,7 @@ class Pool:
         tid = self.session.get(sid)
         tw = self.twins.get(tid)
         if tw is None:
-            tw = Twin("cnc")
-            tw.current_risk()
+            tw = fresh_twin("cnc")
             self.attach(sid, tw)
         self.seen[tw.id] = time.time()
         return tw
@@ -267,6 +308,8 @@ def _ensure_edge():
 @asynccontextmanager
 async def lifespan(app):
     db.init()
+    for scid in SCENARIOS:
+        _refill(scid)
     tasks = [asyncio.create_task(loop())]
     if settings.telegram_token:
         tasks.append(asyncio.create_task(integrations.telegram_poll(apply_token, tg_status)))
@@ -352,8 +395,7 @@ async def switch(scid: str, sid: str = Depends(sid_of)):
         return {"ok": True}
     if scid not in SCENARIOS:
         raise HTTPException(404, "unknown scenario")
-    tw = await asyncio.to_thread(Twin, scid)
-    tw.current_risk()
+    tw = await asyncio.to_thread(fresh_twin, scid)
     async with P.lock:
         P.attach(sid, tw)
     return {"ok": True}

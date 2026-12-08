@@ -78,8 +78,13 @@ async function renderInsights() {
 
 function drawRootCause(rc, chartSel = "#rcChart", upSel = "#rcUp") {
   const el = $(chartSel); el.innerHTML = "";
-  const ds = rc.drivers.slice(0, 5), W = 420, L = 120, R = 50, row = 30, top = 24;
-  const total = rc.hazard, mx = Math.max(total, 1e-6) * 1.05, x = (v) => L + (v / mx) * (W - L - R);
+  const ds = rc.drivers.slice(0, 5), W = 420, L = 120, R = 92, row = 30, top = 24;
+  const total = rc.hazard;
+  // Scale on every end point of the waterfall (baseline, each running sum, now), so no bar can leave the card.
+  let run = rc.normal; const ends = [0, rc.normal, total];
+  ds.forEach((d) => { run += d.shapley; ends.push(run); });
+  const lo = Math.min(...ends), hi = Math.max(...ends, 1e-6), span = (hi - lo) * 1.04 || 1e-6;
+  const x = (v) => L + ((v - lo) / span) * (W - L - R);
   svg("text", { x: 0, y: 14, "font-size": 11, fill: "#8b97ad" }, el).textContent = `hazard per step: normal ${pct(rc.normal, 2)} → now ${pct(total, 2)}`;
   let acc = rc.normal;
   const bars = [{ label: "baseline", v: rc.normal, base: 0, c: "#5b667c" }].concat(ds.map((d) => { const b = { label: d.label, v: d.shapley, base: acc, c: d.shapley >= 0 ? "#ff5d6c" : "#34d399", z: d.z }; acc += d.shapley; return b; }));
