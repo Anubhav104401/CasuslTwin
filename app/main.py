@@ -514,12 +514,23 @@ async def fastforward(steps: int = 120, tw: Twin = Depends(twin_of)):
     if not tw.controllable:
         raise HTTPException(409, "fast-forward needs a simulated source")
     steps = min(max(steps, 10), 600)
+    th = settings.alert_threshold
     async with P.lock:
+        events = []
         for _ in range(steps // 10):
             tw.step(10)
-            tw.current_risk()
+            events.append(tw.check_incident(tw.current_risk(), th))
         await asyncio.to_thread(tw.relearn)
-        tw.current_risk()
+        risk = tw.current_risk()
+        # A fast-forward with a fault injected is the demo of "break it": if risk is clearly elevated, open the
+        # incident now instead of waiting for three more live ticks above the line.
+        faulty = bool(tw.sim and tw.sim.active_faults)
+        events.append(tw.check_incident(risk, th, force=faulty and risk >= th - 0.25))
+    for ev in events:
+        if ev == "opened" and tw.incident:
+            asyncio.create_task(alert("incident", tw, tw.incident))
+        elif ev == "resolved" and tw.last_incident:
+            asyncio.create_task(alert("resolved", tw, tw.last_incident))
     await send(tw.id, {"type": "reset"})
     return {"ok": True}
 

@@ -273,12 +273,12 @@ class Twin:
                             "value": float(data[k - 1][s]), "unit": self.meta[s]["unit"], "upstream": ups[:3]})
         return {"t": self.t - (len(data) - 1 - k), "hazard": hazard, "normal": normal, "drivers": drivers}
 
-    def check_incident(self, risk, threshold):
-        """Open an incident when risk stays above threshold; close it when it recovers."""
+    def check_incident(self, risk, threshold, force=False):
+        """Open an incident when risk stays above threshold (or at once with force); close it when it recovers."""
         inc = self.incident
         if inc is None:
             recent = [r["risk"] for r in list(self.risk_hist)[-3:]]
-            if len(recent) == 3 and min(recent) >= threshold:
+            if force or (len(recent) == 3 and min(recent) >= threshold):
                 rc = self.root_cause()
                 fails = int(sum(r[self.fi] for r in list(self.data)[-60:]))
                 self.incident = {"id": uuid.uuid4().hex[:8], "t_start": self.t, "peak": risk, "root_cause": rc,
