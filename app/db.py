@@ -4,7 +4,7 @@ import logging
 import time
 from pathlib import Path
 
-from sqlalchemy import (JSON, Column, Float, Integer, MetaData, String, Table, Text, create_engine, desc, insert,
+from sqlalchemy import (JSON, BigInteger, Column, Float, Integer, MetaData, String, Table, Text, create_engine, desc, insert,
                         select, text, update)
 
 from .config import settings
@@ -12,7 +12,7 @@ from .config import settings
 log = logging.getLogger("causaltwin.db")
 meta = MetaData()
 
-risk = Table("risk", meta,
+risk = Table("risk", meta,  # epoch seconds (integer: TimescaleDB needs an integer or timestamp time column)
              Column("ts", Float, nullable=False, index=True), Column("twin", String(40), index=True),
              Column("scenario", String(40)), Column("t", Integer), Column("risk", Float), Column("anomaly", Float))
 incidents = Table("incidents", meta,
@@ -43,7 +43,7 @@ def init():
         if engine.dialect.name == "postgresql":
             with engine.begin() as c:
                 c.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
-                c.execute(text("SELECT create_hypertable('risk', by_range('ts', 86400.0), if_not_exists => TRUE, migrate_data => TRUE)"))
+                c.execute(text("SELECT create_hypertable('risk', by_range('ts', 86400), if_not_exists => TRUE, migrate_data => TRUE)"))
         log.info("database ready: %s", engine.dialect.name)
     except Exception as e:                       # the twin keeps working without persistence
         log.warning("database unavailable (%s); running in-memory only", e)
@@ -70,7 +70,7 @@ def _exec(stmt):
 
 def add_risk(rows):
     if rows:
-        _exec(insert(risk).values(rows))
+        _exec(insert(risk).values([{**r, "ts": int(r["ts"])} for r in rows]))
 
 
 def add_incident(**kw):

@@ -133,10 +133,17 @@ FACT SHEET:
 def _gemini(prompt, temperature=0.4, json_mode=True):
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature, **({"responseMimeType": "application/json"} if json_mode else {})}}
-    # Busy (503) or rate-limited (429) model: fall back to the lighter model once instead of the template.
+    # Busy (503), rate-limited (429) or slow (timeout) model: fall back to the lighter model once instead of the template.
     for model in (settings.gemini_model, FALLBACK_MODEL):
-        r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=25, headers={"x-goog-api-key": settings.gemini_key})
-        if r.status_code not in (429, 503) or model == FALLBACK_MODEL:
+        last = model == FALLBACK_MODEL
+        try:
+            r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=25 if last else 15,
+                           headers={"x-goog-api-key": settings.gemini_key})
+        except httpx.TimeoutException:
+            if last:
+                raise
+            continue
+        if r.status_code not in (429, 503) or last:
             break
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]
