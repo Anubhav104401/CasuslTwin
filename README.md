@@ -10,6 +10,20 @@
 
 ![Control room: live causal graph, failure risk and the smallest fix](docs/img/control.png)
 
+<table>
+<tr>
+<td width="50%"><b>🥽 3D causal twin (WebXR / AR)</b><br><img src="docs/img/twin3d.png" alt="3D causal twin"></td>
+<td width="50%"><b>✨ AI insights (grounded Gemini)</b><br><img src="docs/img/insights.png" alt="AI insights"></td>
+</tr>
+<tr>
+<td><b>🚨 Incidents &amp; fixes (closed loop)</b><br><img src="docs/img/incidents.png" alt="Incidents and fixes"></td>
+<td><b>🧠 Model zoo (ONNX)</b><br><img src="docs/img/models.png" alt="Model zoo"></td>
+</tr>
+<tr>
+<td colspan="2"><b>🔌 Integrations (Slack, Telegram, Gmail, monday.com, Sheets, MQTT)</b><br><img src="docs/img/integrations.png" alt="Integrations"></td>
+</tr>
+</table>
+
 ---
 
 ## Contents
