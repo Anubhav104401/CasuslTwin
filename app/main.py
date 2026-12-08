@@ -12,12 +12,12 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
-from . import db, ingest, insights, integrations
+from . import db, ingest, insights, integrations, subscribers
 from .config import settings
 from .scenarios import CNC, SCENARIOS
 from .simulator import Simulator
@@ -143,6 +143,32 @@ async def alert(kind, tw, inc):
         log.warning("alert failed: %s", e)
 
 
+async def _payload(tw, risk, rc, max_age=0):
+    rec = await asyncio.to_thread(tw.recommend, 0.5)
+    ins = await asyncio.to_thread(insights.insight, tw, rec, max_age)
+    return {"risk": risk, "root_cause": rc, "plan": rec.get("plan") or _single_plan(rec), "insight": ins["insight"]}
+
+
+async def personal_alert(tw, sub, kind, risk):
+    """Warning / all-clear / test for one subscriber, rendered like the owner alerts."""
+    try:
+        if kind == "resolved":
+            msg = integrations.compose("resolved", tw, {"text": f"{tw.scn['failure_label']} risk is back to {risk:.0%}, "
+                                                            f"below your {sub['threshold']:.0%} threshold."})
+        else:
+            async with P.lock:
+                rc = tw.root_cause()
+            msg = integrations.compose("incident", tw, await _payload(tw, risk, rc, 60))
+            msg["title"] = (f"⚠️ Early warning · {tw.scn['failure_label']} risk {risk:.0%} (your threshold {sub['threshold']:.0%}) · {tw.scn['name']}"
+                            if kind == "warning" else f"🔔 Test alert · {tw.scn['failure_label']} risk {risk:.0%} · {tw.scn['name']}")
+        res = await subscribers.deliver(sub, msg, kind)
+        tw.note("alert", f"Personal {kind} sent to {sub['name']} via {', '.join(k for k, v in res.items() if v == 'sent') or 'no channel'}", None)
+        return msg, res
+    except Exception as e:
+        log.warning("personal alert failed: %s", e)
+        return None, {"error": str(e)}
+
+
 def _single_plan(rec):
     r = next((x for x in rec.get("recommendations", []) if x["feasible"]), None)
     return {"changes": {r["key"]: r["signed_pct"]}, "p_after": r["p_after"], "cost": r["cost"]} if r else None
@@ -178,6 +204,9 @@ async def loop():
                     asyncio.create_task(alert("incident", tw, tw.incident))
                 elif ev == "resolved":
                     asyncio.create_task(alert("resolved", tw, tw.last_incident))
+                subs = subscribers.watchers(tid, P.session)
+                for sub, kind in subscribers.crossings(subs, risk) if subs else ():
+                    asyncio.create_task(personal_alert(tw, sub, kind, risk))
                 if tw.t % 10 == 0:
                     db.add_risk([{"ts": now, "twin": tid, "scenario": tw.scn["id"], "t": tw.t, "risk": risk, "anomaly": tw.anomaly}])
                 lbl = (tid, tw.scn["id"])
@@ -536,6 +565,60 @@ async def integrations_test(tw: Twin = Depends(twin_of)):
     msg = await integrations.broadcast("test", tw, {"risk": risk, "root_cause": rc, "plan": rec.get("plan") or _single_plan(rec),
                                                     "insight": ins["insight"]}, None)
     return {"sent": msg["title"], "stats": integrations.STATS}
+
+
+# ---------------------------------------------------------------- personal alert subscriptions
+def _watched(sub, sid):
+    return P.edge if sub and sub["watch"] == "edge" and P.edge else P.get(sid)
+
+
+@app.get("/api/alerts/me")
+def alerts_me(sid: str = Depends(sid_of)):
+    sub = subscribers.by_session(sid)
+    tw = _watched(sub, sid)
+    risk = tw.risk_hist[-1]["risk"] if tw.risk_hist else tw.current_risk()
+    return {"sub": subscribers.public(sub), "risk": risk, "system": tw.scn["name"], "failure": tw.scn["failure_label"],
+            "faults": list(tw.scn.get("faults", {})), "edge": P.edge is not None,
+            "channels": {"email": bool(settings.smtp_user and settings.smtp_pass), "telegram": bool(settings.telegram_token),
+                         "bot": integrations.BOT.get("username")}}
+
+
+@app.post("/api/alerts/me")
+def alerts_save(body: dict, sid: str = Depends(sid_of)):
+    try:
+        sub = subscribers.upsert(sid, body)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {"sub": subscribers.public(sub)}
+
+
+@app.delete("/api/alerts/me")
+def alerts_delete(sid: str = Depends(sid_of)):
+    return {"removed": bool(subscribers.remove(sid=sid))}
+
+
+@app.post("/api/alerts/test")
+async def alerts_test(sid: str = Depends(sid_of)):
+    sub = subscribers.by_session(sid)
+    if not sub:
+        raise HTTPException(404, "Save your alert settings first.")
+    if not (sub.get("email") or sub.get("telegram_chat") or sub.get("slack") or sub.get("discord")):
+        raise HTTPException(400, "Add at least one channel: an e-mail, Telegram, Slack or Discord.")
+    why = subscribers.test_allowed(sub)
+    if why:
+        raise HTTPException(429, why)
+    tw = _watched(sub, sid)
+    risk = tw.risk_hist[-1]["risk"] if tw.risk_hist else 0
+    msg, res = await personal_alert(tw, sub, "test", risk)
+    return {"title": msg and msg["title"], "channels": res}
+
+
+@app.get("/api/alerts/unsubscribe/{sub_id}", response_class=HTMLResponse)
+def alerts_unsubscribe(sub_id: str, k: str = ""):
+    gone = subscribers.remove(sub_id=sub_id, key=k)
+    text = "You're unsubscribed. No more CausalTwin alerts." if gone else "This link is no longer valid (already unsubscribed?)."
+    return f"""<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:Segoe UI,Arial;background:#05070d;color:#e5e7eb;display:grid;place-items:center;height:90vh">
+    <div style="text-align:center"><h2>🔕 {text}</h2><a style="color:#4fd1ff" href="/">Back to CausalTwin</a></div>"""
 
 
 @app.post("/api/integrations/slack/actions")

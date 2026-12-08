@@ -24,6 +24,7 @@ log = logging.getLogger("causaltwin.integrations")
 STATE_FILE = ROOT / "data" / "integrations.json"
 ACTIONS = {}                     # token -> {"twin": id, "changes": {...}, "exp": ts}
 STATS = {"sent": {}, "errors": {}, "last": {}}
+BOT = {"username": None}       # filled by telegram_poll via getMe
 
 
 def _state():
@@ -102,17 +103,21 @@ def compose(kind, tw, payload):
 
 
 # ---------------------------------------------------------------- channels
-def send_email(msg):
+def send_email(msg, to=None, greeting=None, unsub=None):
+    """Owner alerts go to ALERT_EMAIL_TO; personal subscriptions pass `to`. Returns True when the server accepted it."""
     if not (settings.smtp_user and settings.smtp_pass):
-        return
+        return False
     try:
+        hello = f'<p style="margin:0 0 10px;font-weight:600">{_esc(greeting)}</p>' if greeting else ""
+        foot = (f'<p style="color:#6b7280;font-size:12px">You get this because you subscribed on the CausalTwin demo. '
+                f'<a href="{unsub}" style="color:#6b7280">Unsubscribe</a></p>') if unsub else ""
         html = f"""<div style="font-family:Segoe UI,Arial;max-width:620px;margin:auto;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden">
         <div style="background:#0b1120;color:#fff;padding:18px 22px;font-size:18px;font-weight:700">{msg['title']}</div>
-        <div style="padding:18px 22px;color:#111;font-size:14px;line-height:1.6">{''.join(f'<p style="margin:6px 0">{l}</p>' for l in msg['lines'])}
+        <div style="padding:18px 22px;color:#111;font-size:14px;line-height:1.6">{hello}{''.join(f'<p style="margin:6px 0">{l}</p>' for l in msg['lines'])}
         <p style="margin-top:18px"><a href="{settings.public_url}" style="background:#0ea5e9;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open the twin</a></p>
-        <p style="color:#6b7280;font-size:12px">Sent by CausalTwin · causal digital twin</p></div></div>"""
+        <p style="color:#6b7280;font-size:12px">Sent by CausalTwin · causal digital twin</p>{foot}</div></div>"""
         m = MIMEMultipart("alternative")
-        m["Subject"], m["From"], m["To"] = msg["title"], f"CausalTwin <{settings.smtp_user}>", settings.alert_email_to
+        m["Subject"], m["From"], m["To"] = msg["title"], f"CausalTwin <{settings.smtp_user}>", to or settings.alert_email_to
         m.attach(MIMEText("\n".join(msg["lines"]), "plain", "utf-8"))
         m.attach(MIMEText(html, "html", "utf-8"))
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as s:
@@ -120,33 +125,51 @@ def send_email(msg):
             s.login(settings.smtp_user, settings.smtp_pass)
             s.send_message(m)
         _ok("email")
+        return True
     except Exception as e:
         _err("email", e)
+        return False
 
 
-async def send_slack(c, msg):
-    if not settings.slack_webhook:
+async def send_slack(c, msg, url=None, buttons=True, strict=False):
+    url = url or settings.slack_webhook
+    if not url:
         return
     blocks = [{"type": "header", "text": {"type": "plain_text", "text": msg["title"][:150]}},
               {"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(msg["lines"])[:2900]}}]
     btns = [{"type": "button", "text": {"type": "plain_text", "text": "Open twin"}, "url": settings.public_url}]
-    if msg["token"]:
+    if msg["token"] and buttons:
         btns.insert(0, {"type": "button", "style": "primary", "text": {"type": "plain_text", "text": "✅ Apply recommended fix"},
                         "action_id": "apply", "value": msg["token"]})
     blocks.append({"type": "actions", "elements": btns})
     try:
-        r = await c.post(settings.slack_webhook, json={"text": msg["title"], "blocks": blocks})
+        r = await c.post(url, json={"text": msg["title"], "blocks": blocks})
         r.raise_for_status()
         _ok("slack")
     except Exception as e:
         _err("slack", e)
+        if strict:
+            raise
+
+
+async def send_discord(c, msg, url):
+    """Personal subscriptions only: Discord channel webhook with a rich embed."""
+    embed = {"title": msg["title"][:250], "description": "\n".join(msg["lines"])[:3900], "url": settings.public_url,
+             "color": 0xFF5D6C if msg["title"].startswith(("🚨", "⚠")) else 0x34D399}
+    try:
+        r = await c.post(url, json={"username": "CausalTwin", "embeds": [embed]})
+        r.raise_for_status()
+        _ok("discord")
+    except Exception as e:
+        _err("discord", e)
+        raise
 
 
 def telegram_chats():
     return sorted(set(settings.telegram_chat_ids) | set(_state().get("telegram_chats", [])))
 
 
-async def send_telegram(c, msg, chat_ids=None):
+async def send_telegram(c, msg, chat_ids=None, strict=False):
     if not settings.telegram_token:
         return
     text = f"<b>{_esc(msg['title'])}</b>\n" + "\n".join(_esc(l) for l in msg["lines"])
@@ -160,6 +183,8 @@ async def send_telegram(c, msg, chat_ids=None):
             _ok("telegram")
         except Exception as e:
             _err("telegram", e)
+            if strict:
+                raise
 
 
 def _esc(s):
@@ -313,7 +338,12 @@ async def telegram_poll(on_apply, on_status):
     async with httpx.AsyncClient(timeout=40) as c:
         try:
             await c.post(f"{base}/setMyCommands", json={"commands": [{"command": "status", "description": "Current risk and AI insight"},
-                                                                     {"command": "start", "description": "Subscribe to alerts"}]})
+                                                                     {"command": "start", "description": "Subscribe to alerts"},
+                                                                     {"command": "stop", "description": "Stop alerts"}]})
+        except Exception:
+            pass
+        try:
+            BOT["username"] = (await c.get(f"{base}/getMe")).json()["result"]["username"]
         except Exception:
             pass
         while True:
@@ -324,7 +354,22 @@ async def telegram_poll(on_apply, on_status):
                     if "message" in u:
                         cid = str(u["message"]["chat"]["id"])
                         txt = u["message"].get("text", "")
-                        if txt.startswith("/start"):
+                        arg = txt.split(maxsplit=1)[1].strip() if " " in txt else ""
+                        if txt.startswith("/start") and arg.startswith("sub_"):
+                            from . import subscribers
+                            sub = subscribers.link_telegram(arg[4:], cid)
+                            text = (f"✅ Hi {_esc(sub['name'])}! This chat now gets CausalTwin alerts for your twin "
+                                    f"(warning at {sub['threshold']:.0%} risk). Send /stop to unlink, /status for the live picture."
+                                    if sub else "That link has expired. Open the alerts panel on the site and press Connect Telegram again.")
+                            await c.post(f"{base}/sendMessage", json={"chat_id": cid, "text": text, "parse_mode": "HTML"})
+                        elif txt.startswith("/stop"):
+                            from . import subscribers
+                            subscribers.unlink_telegram(cid)
+                            st = _state()
+                            st["telegram_chats"] = [x for x in st.get("telegram_chats", []) if x != cid]
+                            _save_state(st)
+                            await c.post(f"{base}/sendMessage", json={"chat_id": cid, "text": "🔕 Unsubscribed. Send /start any time to come back."})
+                        elif txt.startswith("/start"):
                             st = _state()
                             st["telegram_chats"] = sorted(set(st.get("telegram_chats", [])) | {cid})
                             _save_state(st)

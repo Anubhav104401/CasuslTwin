@@ -195,8 +195,66 @@
   </div>
 </div></div>
 
+<button class="alert-fab" id="alertFab" title="Route this twin's alerts to your own e-mail, Telegram, Slack or Discord">
+  <span class="ring"></span><span class="bell">🔔</span><span class="txt"><b>Get alerts on your phone</b><small>e-mail · Telegram · Slack · Discord</small></span>
+</button>
+
+<div class="modal" id="alertModal"><div class="box alert-box">
+  <div class="ab-head">
+    <div><h3>🔔 Who should hear about it?</h3>
+    <div class="muted">Right now incident alerts go to the project owner. Add yourself: pick your channels and your own risk threshold, then trigger a failure and watch the warning land on your phone.</div></div>
+    <button class="btn sm" data-close>✕</button>
+  </div>
+  <div class="ab-grid">
+    <form class="ab-form" id="alertForm" autocomplete="on">
+      <div class="ab-step"><span>1</span>You</div>
+      <label>Your name<input name="name" maxlength="40" placeholder="e.g. Priya (judge)" autocomplete="name"></label>
+      <label>📧 E-mail<input name="email" type="email" maxlength="254" placeholder="you@example.com" autocomplete="email"></label>
+      <div class="ab-tg">
+        <div><b>✈️ Telegram</b><small id="tgState">Open the bot, tap Start, and this chat is linked to you.</small></div>
+        <a class="btn" id="tgBtn" target="_blank" rel="noopener">Connect Telegram</a>
+      </div>
+      <details class="ab-more"><summary>💬 Slack or Discord (optional)</summary>
+        <label>Slack Incoming Webhook URL<input name="slack" placeholder="https://hooks.slack.com/services/…" autocomplete="off"></label>
+        <label>Discord channel webhook URL<input name="discord" placeholder="https://discord.com/api/webhooks/…" autocomplete="off"></label>
+      </details>
+      <div class="ab-step"><span>2</span>When</div>
+      <label class="ab-thr">Warn me when failure risk passes <b id="thrVal">60%</b>
+        <input type="range" name="threshold" min="30" max="95" step="5" value="60"></label>
+      <div class="ab-row">
+        <label class="chk"><input type="checkbox" name="resolved" checked> Also tell me when it recovers</label>
+      </div>
+      <div class="ab-row" id="watchRow">
+        <span class="muted">Watch:</span>
+        <label class="chk"><input type="radio" name="watch" value="mine" checked> my twin (this browser)</label>
+        <label class="chk" id="watchEdge"><input type="radio" name="watch" value="edge"> live edge machine CNC-01</label>
+      </div>
+      <div class="ab-actions">
+        <button class="btn primary" type="submit" id="alertSave">Save &amp; subscribe</button>
+        <button class="btn sm" type="button" id="alertDel" hidden>Unsubscribe</button>
+        <span class="muted" id="alertMsg"></span>
+      </div>
+    </form>
+
+    <div class="ab-side">
+      <div class="ab-step"><span>3</span>Try it</div>
+      <div class="ab-live">
+        <div class="ab-live-top"><span id="abSys">–</span><b id="abRisk">–</b></div>
+        <div class="ab-bar"><i id="abFill"></i><em id="abMark" title="your threshold"></em></div>
+        <small class="muted">live failure risk vs <span id="abThr">your threshold</span></small>
+      </div>
+      <button class="btn" id="alertTest" disabled>📨 Send me a test alert now</button>
+      <button class="btn danger" id="alertSim" disabled>⚡ Simulate a failure &amp; get warned</button>
+      <div class="muted ab-hint" id="simHint">Injects a real fault into your twin at 5× speed. When risk crosses your line, the causal engine finds the root cause and the warning (with the smallest fix) is sent to every channel above.</div>
+      <div class="ab-log-h">Delivery log</div>
+      <div class="ab-log" id="alertLog"><div class="muted">Nothing sent yet.</div></div>
+    </div>
+  </div>
+</div></div>
+
 <script src="/static/app.js"></script>
 <script src="/static/v2.js"></script>
 <script src="/static/tour.js"></script>
+<script src="/static/alerts.js"></script>
 </body>
 </html>
