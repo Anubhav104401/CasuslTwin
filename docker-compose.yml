@@ -17,6 +17,7 @@ services:
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
+      hivemq: { condition: service_started }
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://causaltwin:${POSTGRES_PASSWORD}@db:5432/causaltwin
@@ -24,6 +25,17 @@ services:
     volumes:
       - app_data:/srv/data
       - ./secrets:/srv/secrets:ro
+
+  # MQTT broker (HiveMQ, self-managed free tier). Internal only: devices on the VM network publish to hivemq:1883.
+  # The license key ties it to the HiveMQ Platform dashboard; without one it runs in evaluation mode.
+  hivemq:
+    image: hivemq/hivemq4:latest
+    restart: unless-stopped
+    environment:
+      HIVEMQ_LICENSE_KEY: ${HIVEMQ_LICENSE_KEY:-}
+      HIVEMQ_LOG_BASED_CLUSTERING_ENABLED: "true"
+    expose: ["1883"]
+    volumes: [hivemq_data:/opt/hivemq/data]
 
   caddy:
     image: caddy:2-alpine
@@ -37,17 +49,18 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
-  # Optional: a simulated machine streaming into the twin.  docker compose --profile edge up -d
+  # Optional: a simulated machine publishing over MQTT (via HiveMQ) into the twin.  docker compose --profile edge up -d
   edge:
     build: .
     profiles: ["edge"]
     restart: unless-stopped
-    depends_on: [app]
+    depends_on: [app, hivemq]
     env_file: .env
-    command: ["python", "-m", "edge.device", "--rest", "http://app:8000"]
+    command: ["python", "-m", "edge.device"]
 
 volumes:
   db_data:
   app_data:
   caddy_data:
   caddy_config:
+  hivemq_data:
