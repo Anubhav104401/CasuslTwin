@@ -17,8 +17,10 @@ if ! command -v docker >/dev/null; then
 fi
 
 echo "==> 2/5 Open ports 80/443 in the VM firewall (Oracle images ship strict iptables rules)"
-for p in 80 443; do
-  sudo iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport $p -j ACCEPT
+# Insert just above Oracle's catch-all REJECT rule (rules after it never match).
+REJ=$(sudo iptables -L INPUT --line-numbers -n | awk '$2=="REJECT"{print $1; exit}'); REJ=${REJ:-1}
+for p in 443 80; do
+  sudo iptables -C INPUT -p tcp -m state --state NEW --dport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT "$REJ" -m state --state NEW -p tcp --dport $p -j ACCEPT
 done
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent >/dev/null
 sudo netfilter-persistent save
