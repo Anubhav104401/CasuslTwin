@@ -266,7 +266,7 @@ Stream a simulated machine into it: `python -m edge.device --rest http://localho
 On an Ubuntu VM with ports 80/443 open in the cloud security list (source port *All*):
 
 ```bash
-export DUCKDNS_SUBDOMAIN=yourname DUCKDNS_TOKEN=... REPO=https://github.com/Anubhav104401/CasuslTwin.git
+export DUCKDNS_SUBDOMAIN=yourname DUCKDNS_TOKEN=... REPO=https://github.com/Anubhav104401/CausalTwin.git
 git clone "$REPO" ~/causaltwin && scp .env secrets/* to the VM   # private files never go through git
 bash ~/causaltwin/deploy/setup_vm.sh
 ```

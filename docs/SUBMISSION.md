@@ -3,7 +3,7 @@
 **One line:** a causal digital twin that keeps relearning *why* a system fails, proves which signals are causes and which are only symptoms, finds the smallest change that prevents the failure, applies it, and then checks whether it really worked.
 
 **Live demo:** [causaltwin.duckdns.org/?demo](https://causaltwin.duckdns.org/?demo) (the guided demo starts by itself)
-**Code:** [github.com/Anubhav104401/CasuslTwin](https://github.com/Anubhav104401/CasuslTwin)
+**Code:** [github.com/Anubhav104401/CausalTwin](https://github.com/Anubhav104401/CausalTwin)
 
 ## The problem with today's predictive maintenance
 A typical model says *"82% chance of failure"*. It cannot say what to change, and when it does rank features, it often ranks **symptoms** (a louder spindle, a hotter motor). Acting on a symptom wastes money and leaves the fault in place.
