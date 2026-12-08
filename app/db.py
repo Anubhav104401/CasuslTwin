@@ -12,7 +12,7 @@ from .config import settings
 log = logging.getLogger("causaltwin.db")
 meta = MetaData()
 
-risk = Table("risk", meta,  # epoch seconds (integer: TimescaleDB needs an integer or timestamp time column)
+risk = Table("risk", meta,  # epoch seconds (integer: TimescaleDB needs an integer or timestamp time column)  # epoch s: hypertable needs an integer time column
              Column("ts", Float, nullable=False, index=True), Column("twin", String(40), index=True),
              Column("scenario", String(40)), Column("t", Integer), Column("risk", Float), Column("anomaly", Float))
 incidents = Table("incidents", meta,
