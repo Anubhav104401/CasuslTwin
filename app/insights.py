@@ -16,6 +16,7 @@ from .config import settings
 log = logging.getLogger("causaltwin.ai")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 _cache = {}
+FALLBACK_MODEL = "gemini-flash-lite-latest"
 
 
 def _pct(a, b):
@@ -132,10 +133,14 @@ FACT SHEET:
 def _gemini(prompt, temperature=0.4, json_mode=True):
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature, **({"responseMimeType": "application/json"} if json_mode else {})}}
-    r = httpx.post(GEMINI_URL.format(model=settings.gemini_model), json=body, timeout=25,
-                   headers={"x-goog-api-key": settings.gemini_key})
+    # Busy (503) or rate-limited (429) model: fall back to the lighter model once instead of the template.
+    for model in (settings.gemini_model, FALLBACK_MODEL):
+        r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=25, headers={"x-goog-api-key": settings.gemini_key})
+        if r.status_code not in (429, 503) or model == FALLBACK_MODEL:
+            break
     r.raise_for_status()
-    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
 def insight(tw, rec, max_age=45):
