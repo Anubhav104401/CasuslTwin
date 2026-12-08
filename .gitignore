@@ -26,3 +26,6 @@ Thumbs.db
 data/
 secrets/
 *.db
+
+# private copies of the book and plans
+MD files/
