@@ -70,6 +70,7 @@ It does this continuously on a live stream, relearning the causal graph every 30
    - In *What-if*, tick **Intervene on sensors** and push **Acoustic emission −30%**: the causal twin predicts no change, the correlation model predicts a big drop. That is the correlation trap.
    - Press **⚡ Apply** on the best fix. Fifteen steps later the *Incidents & fixes* tab shows predicted vs realised vs without-fix.
    - **⚡ Inject fault → Lubrication loss**, then **⏩ +2h**: a new causal edge appears and an incident opens; alerts go to Slack, Telegram, email, monday.com and Google Sheets.
+   - Press **Fix it** on the red incident banner: it clears the fault, applies the twin's smallest fix, verifies it over 2 simulated hours and resolves the incident. Click **CNC Spindle Line** again for a fresh twin.
 3. **Get the alert yourself.** Press the glowing **🔔 Get alerts on your phone** button (bottom left, or open [`/#alerts`](https://causaltwin.duckdns.org/#alerts)). Enter your e-mail, tap **Connect Telegram** and press *Start* in the bot, pick your own risk line, then press **⚡ Simulate a failure & get warned**. Within a minute the warning, with its root cause and the smallest fix, lands in your inbox and on your phone.
 4. Every tab is a deep link: [`/#insights`](https://causaltwin.duckdns.org/#insights) · [`/#incidents`](https://causaltwin.duckdns.org/#incidents) · [`/#models`](https://causaltwin.duckdns.org/#models) · [`/#twin3d`](https://causaltwin.duckdns.org/#twin3d) · [`/#integrations`](https://causaltwin.duckdns.org/#integrations)
 
@@ -127,7 +128,7 @@ flowchart LR
 |---|---|---|
 | **Control room** | Failure-risk gauge, telemetry sparklines, the live causal graph with animated flow, smallest-fix recommendations with *Simulate* / *Apply*, what-if simulator, correlation-vs-causation table, event log | One screen answers *how bad, why, and what to do* |
 | **AI insights** | Trading-app style pulse tiles (risk ▲▼ vs an hour ago, alarms, top movers in σ tagged *cause* / *symptom* / *no effect*), AI highlight with next best actions and one-click *Apply best action*, Shapley waterfall, **Ask the twin** chat | A manager can read the situation in 10 seconds; every number is computed, not generated |
-| **Incidents & fixes** | Incidents with root cause, duration and peak risk; every applied fix with predicted vs realised vs counterfactual risk; calibration error | Proves the twin's predictions hold up in reality |
+| **Incidents & fixes** | Incidents with root cause, duration and peak risk; one-click **Fix it** (clear fault, apply smallest fix, verify, resolve); every applied fix with predicted vs realised vs counterfactual risk; calibration error | Proves the twin's predictions hold up in reality |
 | **Model zoo** | GBM vs causal model AUC, feature reliance with *not causal* tags, Isolation Forest anomaly stream, neural SCM training, calibration chart | Shows *why* a causal model is needed even when a black box scores higher |
 | **3D / AR twin** | three.js scene of the live graph: glowing nodes with values, pulsing edges, click for details; **WebXR AR** on supported phones | A tangible, spatial view of the system for operators and judges |
 | **🔔 Get alerts** (floating button, `/#alerts`) | A panel where *any visitor* routes alerts to themselves: name, e-mail, Telegram (one-tap deep link), optional Slack or Discord webhook, their own risk threshold, *watch my twin* or *the live edge machine*, **Send me a test alert**, **Simulate a failure & get warned**, and a live delivery log with ✓ per channel | Out of the box, alerts go to the owner. This makes the notification pipeline something a judge can feel on their own phone in under a minute |
@@ -185,6 +186,7 @@ Every integration is **optional**: without a key the app still runs and shows th
 | Causal engine | NumPy + SciPy, written from scratch | Full control and transparency; every test statistic is inspectable; no heavy dependency |
 | ML models | scikit-learn → **skl2onnx** → **ONNX Runtime** | Train in Python, serve a portable, fast, edge-ready artefact |
 | API server | **FastAPI** + Uvicorn, WebSocket for the live stream | Async, typed, automatic validation, very fast |
+| Warm twin pool | One prebuilt twin per scenario, refilled on a background thread | Building a twin takes ~12 s on the VM; visitors and scenario switches get one in milliseconds |
 | Front end | Vanilla JS + SVG, no build step; **three.js** + **WebXR** for 3D/AR | Loads instantly, nothing to compile, works on any browser |
 | Storage | SQLAlchemy Core: SQLite locally, **TimescaleDB** in production | Same code, right database for each place |
 | Messaging | **paho-mqtt** v2, **HiveMQ** broker | Industry-standard IoT path |
@@ -230,7 +232,7 @@ deploy/            Caddyfile, setup_vm.sh, update.sh, Grafana dashboard, Apps Sc
 tests/             engine, models, closed loop, insights, API security and sessions
 ```
 
-**API at a glance:** `GET /api/state` · `POST /api/whatif` · `GET /api/recommend` · `POST /api/apply` · `GET /api/rootcause` · `GET /api/insight` · `POST /api/chat` · `GET /api/models` · `GET /api/incidents` · `GET /api/graph/history` · `POST /api/ingest/{name}` · `POST /api/upload` · `GET|POST|DELETE /api/alerts/me` · `POST /api/alerts/test` · `WS /ws` · `GET /metrics`
+**API at a glance:** `GET /api/state` · `POST /api/whatif` · `GET /api/recommend` · `POST /api/apply` · `GET /api/rootcause` · `GET /api/insight` · `POST /api/chat` · `GET /api/models` · `GET /api/incidents` · `POST /api/incident/close` · `POST /api/fastforward` · `GET /api/graph/history` · `POST /api/ingest/{name}` · `POST /api/upload` · `GET|POST|DELETE /api/alerts/me` · `POST /api/alerts/test` · `WS /ws` · `GET /metrics`
 
 ---
 

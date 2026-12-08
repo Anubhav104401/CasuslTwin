@@ -20,7 +20,7 @@ A typical model says *"82% chance of failure"*. It cannot say what to change, an
 
 ## Beyond the brief
 - **Closed loop:** one click applies a fix to the running system; 15 steps later the twin compares predicted risk, realised risk and a counterfactual replay *without* the fix.
-- **Incidents and alerts:** hysteresis-based incidents with Slack, Telegram, email, monday.com, Google Sheets and webhook notifications, each with an *Apply fix* action.
+- **Incidents and alerts:** hysteresis-based incidents with Slack, Telegram, email, monday.com, Google Sheets and webhook notifications, each with an *Apply fix* action; a one-click **Fix it** clears the fault, applies the smallest fix, verifies it and resolves the incident.
 - **Get alerts yourself:** a glowing *Get alerts on your phone* button lets any visitor route warnings to their own e-mail, Telegram (one-tap link), Slack or Discord, set their own risk threshold, and press *Simulate a failure* to watch the warning arrive.
 - **Model zoo on ONNX Runtime:** gradient boosting (higher AUC, 0.88) next to the causal model (0.79) to show that accuracy is not advice; Isolation Forest early warning; neural SCM.
 - **Honesty metrics:** discovery precision 1.00 and recall 0.88 against the simulator's hidden ground truth, plus a calibration chart of past forecasts against outcomes.
@@ -28,7 +28,7 @@ A typical model says *"82% chance of failure"*. It cannot say what to change, an
 - **Production shape:** FastAPI, per-visitor isolated twins, rate limiting, Prometheus metrics with a Grafana dashboard, TimescaleDB, Docker Compose with automatic HTTPS, CI with tests on every push.
 
 ## How to judge it in three minutes
-Press **▶ Guided demo**. Twelve narrated steps run every action themselves: the graph, the correlation trap, the what-if proof, the smallest fix, applying it, injecting a lubrication fault (a new causal link appears), the incident, AI insights, models, 3D, and integrations.
+Press **▶ Guided demo**. Thirteen narrated steps run every action themselves: the graph, the correlation trap, the what-if proof, the smallest fix, applying it, injecting a lubrication fault (a new causal link appears), the incident, AI insights, models, 3D, and integrations.
 
 ## Limitations (stated honestly)
 - Discovery assumes no hidden confounders and effects that appear within the tested lags.
