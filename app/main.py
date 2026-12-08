@@ -24,6 +24,7 @@ from .simulator import Simulator
 from .twin import Twin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # request URLs can contain bot tokens: never log them
 log = logging.getLogger("causaltwin")
 STATIC = Path(__file__).resolve().parent.parent / "static"
 TICK_SECONDS = 0.5
