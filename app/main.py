@@ -530,7 +530,7 @@ async def fastforward(steps: int = 120, tw: Twin = Depends(twin_of)):
         # incident now instead of waiting for three more live ticks above the line.
         faulty = bool(tw.sim and tw.sim.active_faults)
         # Same for the way back: faults cleared and risk under the line closes the incident at once.
-        events.append(tw.check_incident(risk, th, force=(faulty and risk >= th - 0.25) if tw.incident is None
+        events.append(tw.check_incident(risk, th, force=(faulty and risk >= th - 0.35) if tw.incident is None
                                         else (not faulty and risk < th)))
     for ev in events:
         if ev == "opened" and tw.incident:

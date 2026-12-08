@@ -309,6 +309,7 @@ class Twin:
             self.sim.clear_faults()
             self.note("fault", "All faults cleared, system nominal")
         else:
+            self.sim.setpoint[:] = 0           # a new fault hits the line at its nominal settings, not on top of an earlier fix
             self.sim.inject(name)
             self.note("fault", f"Injected: {self.scn['faults'][name]['label']}")
 

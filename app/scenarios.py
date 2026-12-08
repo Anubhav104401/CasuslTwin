@@ -55,7 +55,8 @@ CNC = {
     "hazard": {"intercept": -4.5, "vibration": 1.2, "spindle_temp": 1.0, "tool_wear": 1.0},
     "faults": {
         "coolant_degradation": {"label": "Coolant pump degradation", "setpoint": {"coolant_flow": -1.8}},
-        "lubrication_loss": {"label": "Lubrication loss (new causal link)", "edges": [("spindle_temp", "vibration", 0.5)]},
+        "lubrication_loss": {"label": "Lubrication loss (new causal link)", "edges": [("spindle_temp", "vibration", 0.9)],
+                             "setpoint": {"ambient_temp": 1.2}},   # dry bearings: heat now shakes the spindle, friction warms the enclosure
         "heatwave": {"label": "Ambient heatwave", "setpoint": {"ambient_temp": 2.5}},
     },
 }
